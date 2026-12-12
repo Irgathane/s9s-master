@@ -1,0 +1,16 @@
+# s9s-agent configuration
+# Copy to /etc/s9s-agent/config.toml on a VM (or pass --config <path>).
+# Generate keys with s9s-keygen; the private key stays on the controller.
+
+[agent]
+listen_addr = "0.0.0.0:5999"
+
+[[agent.authorized_keys]]
+name = "controller"
+public_key = "BASE64_ED25519_PUBLIC_KEY"
+created_at = 1700000000
+
+# Reserved for later TLS (parsed, unused in the first v2 cut):
+# [agent.tls]
+# cert_file = "/etc/s9s-agent/tls.crt"
+# key_file = "/etc/s9s-agent/tls.key"

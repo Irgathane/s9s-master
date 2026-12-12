@@ -1,0 +1,72 @@
+# s9s-core configuration example
+# Copy to ~/.config/s9s/hosts.toml and customize
+
+# Controller private key (base64 Ed25519)
+# Generate with: s9s-keygen generate --format toml --output controller-key.toml
+# Then copy the private_key value here
+controller_private_key = "BASE64_ENCODED_ED25519_PRIVATE_KEY"
+
+# Default connection settings
+default_agent_port = 5999
+default_ssh_user = "ubuntu"
+default_ssh_key = "~/.ssh/id_ed25519"
+
+# Host definitions
+[[hosts]]
+name = "vm-web"
+address = "192.168.100.10"
+agent_port = 5999
+ssh_user = "ubuntu"
+ssh_key = "~/.ssh/id_ed25519"
+# token = "BASE64_ENCODED_ED25519_PRIVATE_KEY"  # optional, overrides controller_private_key
+
+[[hosts]]
+name = "vm-db"
+address = "192.168.100.11"
+agent_port = 5999
+ssh_user = "ubuntu"
+ssh_key = "~/.ssh/id_ed25519"
+
+[[hosts]]
+name = "vm-cache"
+address = "192.168.100.12"
+agent_port = 5999
+ssh_user = "ubuntu"
+ssh_key = "~/.ssh/id_ed25519"
+
+[[hosts]]
+name = "vm-workers"
+address = "192.168.100.13"
+agent_port = 5999
+ssh_user = "ubuntu"
+ssh_key = "~/.ssh/id_ed25519"
+
+# Agent config (deployed to VMs via ansible)
+# Save as /etc/s9s-agent/config.toml on each VM
+
+[agent]
+listen_addr = "0.0.0.0:5999"
+log_level = "info"
+
+# Authorized controllers (public keys)
+# Generate with: s9s-keygen auth-config --keys-file controller-keys.json --output authorized_keys.toml
+[[agent.authorized_keys]]
+name = "controller"
+public_key = "BASE64_ENCODED_ED25519_PUBLIC_KEY"
+created_at = 1700000000
+# permissions = ["systemd:read", "systemd:write", "docker:read", "docker:write"]
+
+# Optional: restrict what this key can do
+# permissions = [
+#   "systemd:list",
+#   "systemd:get",
+#   "systemd:logs",
+#   "systemd:control",
+#   "docker:list",
+#   "docker:get",
+#   "docker:logs",
+#   "docker:stats",
+#   "docker:control",
+#   "host:health",
+#   "host:info",
+# ]

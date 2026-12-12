@@ -1,0 +1,22 @@
+# Build output
+/s9s/s9s
+/s9s-agent/s9s-agent
+/s9s-core/bin/
+/s9s-agent/bin/
+
+# Real key material — never commit (keygen output lands here)
+controller.toml
+controller-keys.json
+authorized_keys.toml
+*.pem
+
+# Generated protobuf code — regenerate with: cd s9s-core && make proto
+/s9s-core/gen/
+
+# Scratch / session notes
+/s9s/temp/
+/temp/
+
+# Editor / OS junk
+*.swp
+.DS_Store

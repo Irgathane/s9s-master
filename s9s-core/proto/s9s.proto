@@ -1,0 +1,348 @@
+syntax = "proto3";
+
+package s9s.v1;
+
+option go_package = "github.com/eneso/s9s-core/gen/proto;v1";
+option java_package = "com.eneso.s9s.v1";
+option java_multiple_files = true;
+
+// ============================================================
+// Common Types
+// ============================================================
+
+message HostRef {
+  string name = 1;
+  string address = 2;  // IP or hostname
+  uint32 agent_port = 3;
+}
+
+message TimeRange {
+  int64 start_us = 1;  // microseconds since epoch
+  int64 end_us = 2;
+}
+
+// ============================================================
+// Systemd Types
+// ============================================================
+
+enum UnitLoadState {
+  LOAD_STATE_UNSPECIFIED = 0;
+  LOAD_STATE_LOADED = 1;
+  LOAD_STATE_NOT_FOUND = 2;
+  LOAD_STATE_BAD_SETTING = 3;
+  LOAD_STATE_ERROR = 4;
+  LOAD_STATE_MASKED = 5;
+}
+
+enum UnitActiveState {
+  ACTIVE_STATE_UNSPECIFIED = 0;
+  ACTIVE_STATE_ACTIVE = 1;
+  ACTIVE_STATE_RELOADING = 2;
+  ACTIVE_STATE_INACTIVE = 3;
+  ACTIVE_STATE_FAILED = 4;
+  ACTIVE_STATE_ACTIVATING = 5;
+  ACTIVE_STATE_DEACTIVATING = 6;
+  ACTIVE_STATE_MAINTENANCE = 7;
+}
+
+enum UnitSubState {
+  SUB_STATE_UNSPECIFIED = 0;
+  SUB_STATE_RUNNING = 1;
+  SUB_STATE_EXITED = 2;
+  SUB_STATE_DEAD = 3;
+  SUB_STATE_FAILED = 4;
+  SUB_STATE_AUTO_RESTART = 5;
+  SUB_STATE_INACTIVE = 6;
+  SUB_STATE_ACTIVATING = 7;
+  SUB_STATE_DEACTIVATING = 8;
+  SUB_STATE_PRE_START = 9;
+  SUB_STATE_START_PRE = 10;
+  SUB_STATE_START = 11;
+  SUB_STATE_START_POST = 12;
+  SUB_STATE_STOP = 13;
+  SUB_STATE_STOP_POST = 14;
+  SUB_STATE_RELOAD = 15;
+  SUB_STATE_RELOAD_POST = 16;
+}
+
+message Unit {
+  string name = 1;                    // e.g. "nginx.service"
+  string description = 2;
+  UnitLoadState load_state = 3;
+  UnitActiveState active_state = 4;
+  UnitSubState sub_state = 5;
+  uint32 main_pid = 6;
+  string fragment_path = 7;           // path to unit file
+  map<string, string> properties = 8; // all properties from systemctl show
+  HostRef host = 9;                   // which host this unit is from
+}
+
+message ListUnitsRequest {
+  HostRef host = 1;
+  bool all = 2;                       // --all flag
+  repeated string types = 3;          // service, socket, timer, etc.
+  repeated string states = 4;         // loaded, active, failed, etc.
+}
+
+message ListUnitsResponse {
+  repeated Unit units = 1;
+}
+
+message GetUnitRequest {
+  HostRef host = 1;
+  string name = 2;
+}
+
+message GetUnitResponse {
+  Unit unit = 1;
+  string unit_file_content = 2;       // output of `systemctl cat`
+}
+
+enum UnitControlAction {
+  UNIT_CONTROL_UNSPECIFIED = 0;
+  UNIT_CONTROL_START = 1;
+  UNIT_CONTROL_STOP = 2;
+  UNIT_CONTROL_RESTART = 3;
+  UNIT_CONTROL_RELOAD = 4;
+  UNIT_CONTROL_ENABLE = 5;
+  UNIT_CONTROL_DISABLE = 6;
+  UNIT_CONTROL_MASK = 7;
+  UNIT_CONTROL_UNMASK = 8;
+}
+
+message ControlUnitRequest {
+  HostRef host = 1;
+  string name = 2;
+  UnitControlAction action = 3;
+  bool confirm = 4;                   // require explicit confirmation
+}
+
+message ControlUnitResponse {
+  bool success = 1;
+  string message = 2;
+  int32 exit_code = 3;
+}
+
+message StreamLogsRequest {
+  HostRef host = 1;
+  string unit_name = 2;
+  int32 tail_lines = 3;               // -n flag, default 200
+  bool follow = 4;                    // -f flag
+  TimeRange time_range = 5;           // optional time filter
+  // Priority filter: 0=emerg ... 7=debug. Empty = all.
+  repeated int32 priorities = 6;
+}
+
+message LogEntry {
+  int64 timestamp_us = 1;             // microseconds since epoch (REALTIME_TIMESTAMP)
+  string message = 2;                 // decoded MESSAGE field
+  int32 priority = 3;                 // 0-7 (PRIORITY)
+  string unit_name = 4;               // _SYSTEMD_UNIT
+  string syslog_identifier = 5;       // SYSLOG_IDENTIFIER
+  map<string, string> fields = 6;     // all other journal fields
+}
+
+message StreamLogsResponse {
+  LogEntry entry = 1;
+  bool is_tail = 2;                   // true for initial -n lines, false for follow stream
+  bool stream_ended = 3;              // true when journalctl -f exits
+  string end_reason = 4;              // why stream ended (if stream_ended)
+}
+
+// ============================================================
+// Docker Types
+// ============================================================
+
+enum ContainerState {
+  CONTAINER_STATE_UNSPECIFIED = 0;
+  CONTAINER_STATE_CREATED = 1;
+  CONTAINER_STATE_RUNNING = 2;
+  CONTAINER_STATE_PAUSED = 3;
+  CONTAINER_STATE_RESTARTING = 4;
+  CONTAINER_STATE_EXITED = 5;
+  CONTAINER_STATE_DEAD = 6;
+  CONTAINER_STATE_REMOVING = 7;
+}
+
+message Container {
+  string id = 1;
+  string name = 2;
+  string image = 3;
+  string image_id = 4;
+  ContainerState state = 5;
+  string status = 6;                  // human-readable status string
+  map<string, string> labels = 7;
+  map<string, string> ports = 8;      // host:container mappings
+  int64 created_at = 9;               // unix timestamp
+  int64 started_at = 10;
+  int64 finished_at = 11;
+  HostRef host = 12;
+}
+
+message ListContainersRequest {
+  HostRef host = 1;
+  bool all = 2;                       // -a flag
+  map<string, string> filters = 3;    // label, name, status, etc.
+}
+
+message ListContainersResponse {
+  repeated Container containers = 1;
+}
+
+message GetContainerRequest {
+  HostRef host = 1;
+  string id_or_name = 2;
+}
+
+message GetContainerResponse {
+  Container container = 1;
+  string config_json = 2;             // docker inspect output
+}
+
+message ContainerLogsRequest {
+  HostRef host = 1;
+  string container_id = 2;
+  int32 tail_lines = 3;
+  bool follow = 4;
+  bool timestamps = 5;
+  TimeRange time_range = 6;
+  // stdout, stderr, or both
+  bool stdout = 7;
+  bool stderr = 8;
+}
+
+message ContainerLogEntry {
+  int64 timestamp_us = 1;
+  string message = 2;
+  bool is_stdout = 3;
+  bool is_stderr = 4;
+}
+
+message ContainerLogsResponse {
+  ContainerLogEntry entry = 1;
+  bool is_tail = 2;
+  bool stream_ended = 3;
+  string end_reason = 4;
+}
+
+message ContainerStatsRequest {
+  HostRef host = 1;
+  string container_id = 2;
+  bool stream = 3;                    // true = continuous stats, false = one shot
+}
+
+message ContainerStats {
+  string container_id = 1;
+  int64 timestamp_us = 2;
+  // CPU
+  uint64 cpu_total_usage = 3;
+  uint64 cpu_system_usage = 4;
+  uint64 cpu_online_cpus = 5;
+  // Memory
+  uint64 memory_usage = 6;
+  uint64 memory_limit = 7;
+  uint64 memory_max_usage = 8;
+  // Network
+  uint64 network_rx_bytes = 9;
+  uint64 network_tx_bytes = 10;
+  // Block I/O
+  uint64 block_read_bytes = 11;
+  uint64 block_write_bytes = 12;
+  // PIDs
+  uint64 pids_current = 13;
+}
+
+message ContainerStatsResponse {
+  ContainerStats stats = 1;
+  bool stream_ended = 2;
+}
+
+enum ContainerControlAction {
+  CONTAINER_CONTROL_UNSPECIFIED = 0;
+  CONTAINER_CONTROL_START = 1;
+  CONTAINER_CONTROL_STOP = 2;
+  CONTAINER_CONTROL_RESTART = 3;
+  CONTAINER_CONTROL_PAUSE = 4;
+  CONTAINER_CONTROL_UNPAUSE = 5;
+  CONTAINER_CONTROL_KILL = 6;
+  CONTAINER_CONTROL_REMOVE = 7;
+}
+
+message ControlContainerRequest {
+  HostRef host = 1;
+  string container_id = 2;
+  ContainerControlAction action = 3;
+  int32 signal = 4;                   // for kill action
+  int32 timeout = 5;                  // stop timeout in seconds
+  bool confirm = 6;
+}
+
+message ControlContainerResponse {
+  bool success = 1;
+  string message = 2;
+  int32 exit_code = 3;
+}
+
+// ============================================================
+// Host/Health Types
+// ============================================================
+
+message HostInfo {
+  HostRef host = 1;
+  string hostname = 2;
+  string os = 3;
+  string kernel = 4;
+  string arch = 5;
+  int64 uptime_seconds = 6;
+  bool agent_connected = 7;
+  string agent_version = 8;
+}
+
+message HealthCheckRequest {
+  HostRef host = 1;
+}
+
+message HealthCheckResponse {
+  bool healthy = 1;
+  string message = 2;
+  HostInfo info = 3;
+}
+
+// ============================================================
+// Service Definitions
+// ============================================================
+
+service SystemdService {
+  rpc ListUnits(ListUnitsRequest) returns (ListUnitsResponse);
+  rpc GetUnit(GetUnitRequest) returns (GetUnitResponse);
+  rpc ControlUnit(ControlUnitRequest) returns (ControlUnitResponse);
+  rpc StreamLogs(StreamLogsRequest) returns (stream StreamLogsResponse);
+}
+
+service DockerService {
+  rpc ListContainers(ListContainersRequest) returns (ListContainersResponse);
+  rpc GetContainer(GetContainerRequest) returns (GetContainerResponse);
+  rpc StreamContainerLogs(ContainerLogsRequest) returns (stream ContainerLogsResponse);
+  rpc GetContainerStats(ContainerStatsRequest) returns (stream ContainerStatsResponse);
+  rpc ControlContainer(ControlContainerRequest) returns (ControlContainerResponse);
+}
+
+service HostService {
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+  rpc GetHostInfo(HealthCheckRequest) returns (HostInfo);
+}
+
+// Combined service for convenience (agent implements all)
+service AgentService {
+  rpc ListUnits(ListUnitsRequest) returns (ListUnitsResponse);
+  rpc GetUnit(GetUnitRequest) returns (GetUnitResponse);
+  rpc ControlUnit(ControlUnitRequest) returns (ControlUnitResponse);
+  rpc StreamLogs(StreamLogsRequest) returns (stream StreamLogsResponse);
+  rpc ListContainers(ListContainersRequest) returns (ListContainersResponse);
+  rpc GetContainer(GetContainerRequest) returns (GetContainerResponse);
+  rpc StreamContainerLogs(ContainerLogsRequest) returns (stream ContainerLogsResponse);
+  rpc GetContainerStats(ContainerStatsRequest) returns (stream ContainerStatsResponse);
+  rpc ControlContainer(ControlContainerRequest) returns (ControlContainerResponse);
+  rpc HealthCheck(HealthCheckRequest) returns (HealthCheckResponse);
+  rpc GetHostInfo(HealthCheckRequest) returns (HostInfo);
+}

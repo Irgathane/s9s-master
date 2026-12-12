@@ -1,0 +1,116 @@
+# golangci-lint configuration for s9s project
+# Used by all Go sub-projects (s9s, s9s-core, s9s-agent, s9s-desktop)
+
+run:
+  timeout: 5m
+  go: "1.23"
+  modules-download-mode: readonly
+
+linters:
+  enable:
+    - govet
+    - staticcheck
+    - errcheck
+    - gosec
+    - bodyclose
+    - copyloopvar
+    - depguard
+    - dogsled
+    - dupl
+    - exhaustive
+    - funlen
+    - gocognit
+    - goconst
+    - gocritic
+    - gocyclo
+    - gofmt
+    - goimports
+    - gomnd
+    - goprintffuncname
+    - gosec
+    - gosimple
+    - govet
+    - ineffassign
+    - misspell
+    - nakedret
+    - noctx
+    - nolintlint
+    - prealloc
+    - predeclared
+    - revive
+    - stylecheck
+    - typecheck
+    - unconvert
+    - unparam
+    - unused
+    - whitespace
+  disable:
+    - gochecknoglobals
+    - gochecknoinits
+    - wsl
+    - lll
+    - rowserrcheck
+    - sqlclosecheck
+    - exhaustruct
+
+linters-settings:
+  govet:
+    check-shadowing: true
+    enable-all: true
+  staticcheck:
+    checks: ["all", "-ST1000", "-ST1003"]
+  gocyclo:
+    min-complexity: 15
+  funlen:
+    lines: 80
+    statements: 50
+  goconst:
+    min-len: 3
+    min-occurrences: 3
+  gocritic:
+    enabled-tags:
+      - diagnostic
+      - experimental
+      - opinionated
+      - performance
+      - style
+    disabled-checks:
+      - dupImport
+      - ifElseChain
+      - singleCaseSwitch
+      - wrappedErr
+  misspell:
+    locale: US
+  revive:
+    rules:
+      - name: exported
+        severity: warning
+        disabled: false
+      - name: package-comments
+        severity: warning
+        disabled: false
+  stylecheck:
+    checks: ["all", "-ST1000", "-ST1003"]
+  dupl:
+    threshold: 100
+
+issues:
+  exclude-rules:
+    - path: _test\.go
+      linters:
+        - funlen
+        - gocognit
+        - goconst
+        - dupl
+    - path: gen/
+      linters:
+        - stylecheck
+        - revive
+    - text: "should have comment"
+      linters:
+        - revive
+
+output:
+  format: colored-line-number
+  print-issued-lines: true
+  print-linter-name: true
