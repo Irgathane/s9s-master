@@ -19,20 +19,28 @@ See [`docs/`](docs/) for:
 - [Status](docs/status.md) — Milestone progress tracker
 - [Contributing](contributing.md) — Working rules
 
-## Architecture (Planned v2+)
+## Architecture (v2)
 
+```mermaid
+flowchart LR
+    subgraph controller["Controller PC"]
+        desktop["s9s-desktop<br/>(GUI, Wails v3)"]
+    end
+
+    subgraph vm["VM ×4 — static IPs on a dedicated bridge"]
+        agent["s9s-agent<br/>gRPC :5999"]
+        systemd["systemd<br/>(systemctl / journalctl)"]
+        socket["Podman / Docker socket"]
+        agent --> systemd
+        agent --> socket
+    end
+
+    desktop -- "gRPC · Ed25519-signed requests" --> agent
+    ansible["ansible-s9s-agent<br/>(deploys the agent)"] -.-> agent
 ```
-┌─────────────────┐     gRPC (Ed25519)     ┌──────────────┐
-│  s9s-tui /      │ ◄────────────────────► │  s9s-agent   │
-│  s9s-desktop    │   (port 5999)          │  (per VM)    │
-└─────────────────┘                        └──────────────┘
-        │                                         │
-        │ SSH (fallback)                          │ systemd + docker.sock
-        ▼                                         ▼
-   ┌─────────┐                              ┌──────────────┐
-   │ Controller │                             │  VM (x4)     │
-   └─────────┘                              └──────────────┘
-```
+
+The v1 TUI (`s9s/`) stays local-only and read-only; remote mode for it is a
+possible later addition, not part of the first v2 cut.
 
 - **Static IPs** on dedicated bridge (no DHCP, no mDNS)
 - **Ed25519 auth** — no rotation, revoke by removing public key
