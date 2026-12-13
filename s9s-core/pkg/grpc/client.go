@@ -434,6 +434,9 @@ func toPBHostRef(h types.HostRef) *pb.HostRef {
 }
 
 func fromPBHostRef(host *pb.HostRef) types.HostRef {
+	if host == nil {
+		return types.HostRef{}
+	}
 	return types.HostRef{
 		Name:      host.Name,
 		Address:   host.Address,
@@ -442,6 +445,9 @@ func fromPBHostRef(host *pb.HostRef) types.HostRef {
 }
 
 func fromPBUnit(unit *pb.Unit) types.Unit {
+	if unit == nil {
+		return types.Unit{}
+	}
 	props := make(map[string]string, len(unit.Properties))
 	for k, v := range unit.Properties {
 		props[k] = v
@@ -589,6 +595,9 @@ func fromPBControlContainerResponse(resp *pb.ControlContainerResponse) *types.Co
 }
 
 func fromPBContainer(ctr *pb.Container) types.Container {
+	if ctr == nil {
+		return types.Container{}
+	}
 	labels := make(map[string]string, len(ctr.Labels))
 	for k, v := range ctr.Labels {
 		labels[k] = v
@@ -629,6 +638,9 @@ func fromPBHealthCheckResponse(resp *pb.HealthCheckResponse) *types.HealthCheckR
 }
 
 func fromPBHostInfo(info *pb.HostInfo) types.HostInfo {
+	if info == nil {
+		return types.HostInfo{}
+	}
 	return types.HostInfo{
 		Host:           fromPBHostRef(info.Host),
 		Hostname:       info.Hostname,

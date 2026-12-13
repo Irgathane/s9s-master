@@ -8,8 +8,8 @@ A k9s-style terminal UI for systemd services — browse units, read unit files, 
 |-----------|-------------|----------|
 | `s9s/` | Original TUI (v1 complete, read-only local systemd) | Go + bubbletea |
 | `s9s-core/` | Shared library: protobuf, gRPC, auth, local clients | Go |
-| `s9s-agent/` | gRPC agent runs on VMs (M9: read-only systemd + host health) | Go |
-| `s9s-desktop/` | *(planned)* Desktop GUI (Wails v3) | Go + Web |
+| `s9s-agent/` | gRPC agent runs on VMs (M10: systemd + containers, confirm-gated controls) | Go |
+| `s9s-desktop/` | Desktop GUI (Fyne v2, pure Go; M11: hosts + health skeleton) | Go |
 | `ansible-s9s-agent/` | *(planned)* Ansible role to deploy agent | YAML |
 
 ## Documentation
@@ -24,7 +24,7 @@ See [`docs/`](docs/) for:
 ```mermaid
 flowchart LR
     subgraph controller["Controller PC"]
-        desktop["s9s-desktop<br/>(GUI, Wails v3)"]
+        desktop["s9s-desktop<br/>(GUI, Fyne — pure Go)"]
     end
 
     subgraph vm["VM ×4 — static IPs on a dedicated bridge"]

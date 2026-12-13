@@ -97,7 +97,9 @@ the TUI only; v2 deliberately adds remote hosts, control actions and config
 files through the agent and GUI.
 
 Owner decisions already made: Docker SDK v28.5.2 and gateway dropped (M7);
-**Wails v3.1.0** for the GUI (chosen 2026-12-09 over the more mature v2.17.2).
+**Fyne v2.8.4** (pure Go, no HTML/CSS/JS) for the GUI — switched 2026-12-12,
+after Wails v3.1.0 had been chosen 2026-12-09 over the more mature v2.17.2;
+the owner prefers not to touch web files, so the WebView path is retired.
 
 ## Goal
 
@@ -107,18 +109,19 @@ desktop GUI on the owner's PC:
 - `s9s-agent` runs on each VM, exposes gRPC on port 5999, talks to local
   systemd and the Docker/Podman socket. Read-only RPCs plus control actions
   gated by explicit confirmation.
-- `s9s-desktop` (Wails v3.1.0, Go + plain HTML/CSS/JS frontend — no JS
-  framework) connects to the agents: hosts, units, unit files, live logs,
-  containers, container logs/stats, control actions with confirmation dialogs.
+- `s9s-desktop` (Fyne v2.8.4, pure Go, no frontend files) connects to the
+  agents: hosts, units, unit files, live logs, containers, container
+  logs/stats, control actions with confirmation dialogs.
 - `ansible-s9s-agent` deploys the agent to the VMs (last milestone).
 - Network: static IPs on a dedicated bridge, no DHCP/mDNS (per root README).
 
 ## Hard constraints (v2)
 
-- Go 1.26+ (Wails v3.1.0 requires it; this machine has 1.26.8).
+- Go 1.26+ (this machine has 1.26.8).
 - New dependencies only these, pinned exactly; anything else needs asking:
   - `github.com/BurntSushi/toml@v1.6.0` — agent/controller TOML config
-  - `github.com/wailsapp/wails/v3@v3.1.0` — GUI (desktop module only)
+  - `fyne.io/fyne/v2@v2.8.4` — GUI (desktop module only; its own transitive
+    deps come pinned in `go.sum`, nothing else may be added on top)
   - s9s-core keeps its M7 pins (grpc v1.67.1, protobuf, docker v28.5.2,
     cobra v1.8.1, x/crypto v0.28.0).
 - All subprocess rules from `contributing.md` §5 apply to the agent:
@@ -182,13 +185,14 @@ per-host `ca_file`. Empty/absent = plaintext, today's behavior.
 10. **Agent containers + controls.** DockerService read RPCs against real
     Podman (`s9s-hello` fixture), ControlUnit/ControlContainer with
     confirm enforcement, clean SIGTERM shutdown, process hygiene checks.
-11. **Desktop skeleton.** Wails v3.1.0 window opens on this PC; loads
+11. **Desktop skeleton.** Fyne v2.8.4 window opens on this PC; loads
     hosts.toml; shows hosts + health from a running agent. Build/run commands
-    verified here. System deps: gcc/pkg-config/make/build-essential and the
-    webkit2gtk-4.1 runtime already present; owner installs the headers with
-    `sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev` (command handed over
-    2026-12-09). `wails3` CLI pinned v3.1.0. Fallback if blocked: v2.17.2
-    (owner-approved).
+    verified here. System deps: the cgo toolchain plus the X11/GL dev symlinks
+    Fyne's GLFW links against — `libxxf86vm-dev` is the one missing on this
+    machine (owner installs `sudo apt install libxxf86vm-dev`, command handed
+    over 2026-12-12; no GTK/WebKit, no wails3 CLI, no generated bindings).
+    The Wails v3.1.0 build of M11 (delivered 2026-12-12) was replaced by the
+    pure Go Fyne app at the owner's request the same day.
 12. **Desktop systemd views.** Unit list (counts, state colors, filter),
     unit-file view, live logs with follow/pause and priority colors — behavior
     parity with the TUI where it makes sense.
@@ -215,7 +219,9 @@ storage · TLS transport (see open question) · mobile/web clients.
    addition plus an Ansible re-deploy. Plaintext on the isolated bridge is
    acceptable for the first v2 cut; signatures give authenticity/integrity.
 2. ~~Wails v3 rough edges.~~ Decided 2026-12-09 (owner): if v3.1.0 blocks M11,
-   fall back to v2.17.2 — report first, no hacking around it.
+   fall back to v2.17.2 — report first, no hacking around it. Superseded
+   2026-12-12: the owner asked for no HTML/CSS/JS at all, so the GUI moved to
+   Fyne v2.8.4 and both Wails fallbacks are retired.
 3. **Agent on this PC.** Development agent runs in a terminal; whether this
    PC also gets a permanent agent (it is a systemd machine with Podman) is
    the owner's call at M9.

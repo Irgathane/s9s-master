@@ -230,6 +230,25 @@ func TestControlActionCasts(t *testing.T) {
 	}
 }
 
+// Sparse responses (nil Host/Info/Unit) must convert to zero values, never
+// panic — a half-filled agent response is data, not a crash.
+func TestConversionsTolerateNilSubmessages(t *testing.T) {
+	resp := fromPBHealthCheckResponse(&pb.HealthCheckResponse{Healthy: true})
+	if !resp.Healthy || resp.Info.Hostname != "" {
+		t.Errorf("nil Info should convert to zero HostInfo: %+v", resp)
+	}
+	info := fromPBHostInfo(&pb.HostInfo{Hostname: "x"})
+	if info.Host.Name != "" {
+		t.Errorf("nil Host should convert to zero HostRef: %+v", info.Host)
+	}
+	if u := fromPBUnit(nil); u.Name != "" {
+		t.Error("nil Unit should convert to zero Unit")
+	}
+	if c := fromPBContainer(nil); c.ID != "" {
+		t.Error("nil Container should convert to zero Container")
+	}
+}
+
 func TestStreamLogsResponseConversion(t *testing.T) {
 	resp := fromPBStreamLogsResponse(&pb.StreamLogsResponse{
 		StreamEnded: true,

@@ -53,6 +53,26 @@ func (s *SystemdService) GetUnit(ctx context.Context, req *pb.GetUnitRequest) (*
 	}, nil
 }
 
+func (s *SystemdService) ControlUnit(ctx context.Context, req *pb.ControlUnitRequest) (*pb.ControlUnitResponse, error) {
+	if !req.Confirm {
+		return nil, status.Error(codes.FailedPrecondition, "control actions require confirm=true")
+	}
+	resp, err := s.client.ControlUnit(ctx, &types.ControlUnitRequest{
+		Host:    localHostRef(),
+		Name:    req.Name,
+		Action:  types.UnitControlAction(req.Action),
+		Confirm: req.Confirm,
+	})
+	if err != nil {
+		return nil, status.Errorf(codes.Unavailable, "systemctl: %v", err)
+	}
+	return &pb.ControlUnitResponse{
+		Success:  resp.Success,
+		Message:  resp.Message,
+		ExitCode: resp.ExitCode,
+	}, nil
+}
+
 func (s *SystemdService) StreamLogs(req *pb.StreamLogsRequest, stream pb.SystemdService_StreamLogsServer) error {
 	if err := verifyRPC(stream.Context(), pb.SystemdService_StreamLogs_FullMethodName, req, s.keys); err != nil {
 		return err

@@ -1,7 +1,8 @@
-go 1.23.0
+go 1.26.0
 
 use (
 	./s9s
 	./s9s-core
 	./s9s-agent
+	./s9s-desktop
 )

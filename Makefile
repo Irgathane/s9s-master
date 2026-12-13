@@ -6,7 +6,7 @@
 .PHONY: all build test lint fmt check clean proto generate
 
 # Sub-project directories
-PROJECTS := s9s s9s-core s9s-agent
+PROJECTS := s9s s9s-core s9s-agent s9s-desktop
 
 # Default target
 all: build

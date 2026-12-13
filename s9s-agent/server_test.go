@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"net"
+	"os/exec"
 	"strconv"
 	"testing"
 	"time"
@@ -22,7 +23,7 @@ import (
 
 // startTestServer runs the agent on an in-memory connection: no network, no
 // systemd needed for the auth and host RPCs.
-func startTestServer(t *testing.T) (*bufconn.Listener, *auth.KeyPair) {
+func startTestServer(t *testing.T) (*bufconn.Listener, *auth.KeyPair, *Server) {
 	t.Helper()
 	kp, err := auth.GenerateKeyPair()
 	if err != nil {
@@ -36,7 +37,7 @@ func startTestServer(t *testing.T) (*bufconn.Listener, *auth.KeyPair) {
 	lis := bufconn.Listen(1024 * 1024)
 	go srv.Serve(lis)
 	t.Cleanup(func() { srv.Shutdown(2 * time.Second) })
-	return lis, kp
+	return lis, kp, srv
 }
 
 func dialOpts(lis *bufconn.Listener) []grpc.DialOption {
@@ -65,7 +66,7 @@ func dialClient(t *testing.T, lis *bufconn.Listener, token *auth.Token) s9sgrpc.
 }
 
 func TestHealthCheckAuthenticated(t *testing.T) {
-	lis, kp := startTestServer(t)
+	lis, kp, _ := startTestServer(t)
 	c := dialClient(t, lis, auth.NewToken(kp, "controller"))
 
 	resp, err := c.HealthCheck(context.Background(), &types.HealthCheckRequest{})
@@ -86,7 +87,7 @@ func TestHealthCheckAuthenticated(t *testing.T) {
 }
 
 func TestUnauthenticatedRejected(t *testing.T) {
-	lis, _ := startTestServer(t)
+	lis, _, _ := startTestServer(t)
 	c := dialClient(t, lis, nil) // no token: no signed metadata
 
 	_, err := c.HealthCheck(context.Background(), &types.HealthCheckRequest{})
@@ -96,7 +97,7 @@ func TestUnauthenticatedRejected(t *testing.T) {
 }
 
 func TestUnknownKeyRejected(t *testing.T) {
-	lis, _ := startTestServer(t)
+	lis, _, _ := startTestServer(t)
 	other, err := auth.GenerateKeyPair()
 	if err != nil {
 		t.Fatal(err)
@@ -110,7 +111,7 @@ func TestUnknownKeyRejected(t *testing.T) {
 }
 
 func TestStaleTimestampRejected(t *testing.T) {
-	lis, kp := startTestServer(t)
+	lis, kp, _ := startTestServer(t)
 
 	conn, err := grpc.NewClient("passthrough:///bufnet", dialOpts(lis)...)
 	if err != nil {
@@ -137,7 +138,7 @@ func TestStaleTimestampRejected(t *testing.T) {
 }
 
 func TestStreamLogsUnauthenticated(t *testing.T) {
-	lis, _ := startTestServer(t)
+	lis, _, _ := startTestServer(t)
 	c := dialClient(t, lis, nil)
 
 	stream, err := c.StreamLogs(context.Background(), &types.StreamLogsRequest{UnitName: "x.service"})
@@ -150,14 +151,40 @@ func TestStreamLogsUnauthenticated(t *testing.T) {
 	}
 }
 
-func TestControlUnitUnimplementedInM9(t *testing.T) {
-	lis, kp := startTestServer(t)
+func TestControlRequiresConfirm(t *testing.T) {
+	lis, kp, _ := startTestServer(t)
 	c := dialClient(t, lis, auth.NewToken(kp, "controller"))
 
 	_, err := c.ControlUnit(context.Background(), &types.ControlUnitRequest{
-		Name: "x.service", Action: types.UnitControlRestart, Confirm: true,
+		Name: "x.service", Action: types.UnitControlRestart, Confirm: false,
 	})
-	if status.Code(err) != codes.Unimplemented {
-		t.Fatalf("want Unimplemented (controls arrive in M10), got %v", err)
+	if status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("ControlUnit without confirm: want FailedPrecondition, got %v", err)
+	}
+	_, err = c.ControlContainer(context.Background(), &types.ControlContainerRequest{
+		ContainerID: "x", Action: types.ContainerControlStop, Confirm: false,
+	})
+	if status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("ControlContainer without confirm: want FailedPrecondition, got %v", err)
+	}
+}
+
+// A confirmed control on a unit that does not exist exercises the whole
+// auth→confirm→exec→response path without changing any system state.
+func TestControlUnitNonexistentUnit(t *testing.T) {
+	if _, err := exec.LookPath("systemctl"); err != nil {
+		t.Skip("no systemctl on this machine")
+	}
+	lis, kp, _ := startTestServer(t)
+	c := dialClient(t, lis, auth.NewToken(kp, "controller"))
+
+	resp, err := c.ControlUnit(context.Background(), &types.ControlUnitRequest{
+		Name: "s9s-nonexistent-test.service", Action: types.UnitControlStart, Confirm: true,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp.Success || resp.ExitCode == 0 {
+		t.Fatalf("starting a nonexistent unit must fail, got %+v", resp)
 	}
 }

@@ -2,11 +2,13 @@ package main
 
 import (
 	"context"
+	"log"
 	"net"
 	"time"
 
 	pb "github.com/eneso/s9s-core/gen/proto"
 	"github.com/eneso/s9s-core/pkg/auth"
+	"github.com/eneso/s9s-core/pkg/docker"
 	"github.com/eneso/s9s-core/pkg/systemd"
 	"github.com/eneso/s9s-core/pkg/types"
 	"google.golang.org/grpc"
@@ -17,10 +19,11 @@ import (
 )
 
 type Server struct {
-	cfg  *Config
-	keys *auth.AuthorizedKeysFile
-	gs   *grpc.Server
-	sysd *SystemdService
+	cfg    *Config
+	keys   *auth.AuthorizedKeysFile
+	gs     *grpc.Server
+	sysd   *SystemdService
+	docker *DockerService
 }
 
 func NewServer(cfg *Config) *Server {
@@ -30,10 +33,23 @@ func NewServer(cfg *Config) *Server {
 		keys:    keys,
 		streams: make(map[types.SystemdLogStream]struct{}),
 	}
+	// A host without a container socket still serves systemd; container RPCs
+	// answer Unavailable with the socket hint instead of killing the agent.
+	dockerCli, err := docker.NewLocalClient(30 * time.Second)
+	if err != nil {
+		log.Printf("container client unavailable: %v", err)
+		dockerCli = nil
+	}
+	dock := &DockerService{
+		client:  dockerCli,
+		keys:    keys,
+		streams: make(map[streamCloser]struct{}),
+	}
 	gs := grpc.NewServer(grpc.UnaryInterceptor(authUnaryInterceptor(keys)))
 	pb.RegisterSystemdServiceServer(gs, sysd)
+	pb.RegisterDockerServiceServer(gs, dock)
 	pb.RegisterHostServiceServer(gs, &HostService{})
-	return &Server{cfg: cfg, keys: keys, gs: gs, sysd: sysd}
+	return &Server{cfg: cfg, keys: keys, gs: gs, sysd: sysd, docker: dock}
 }
 
 func (s *Server) Serve(lis net.Listener) error {
@@ -44,6 +60,7 @@ func (s *Server) Serve(lis net.Listener) error {
 // own, so GracefulStop alone would hang — then stops with a deadline.
 func (s *Server) Shutdown(timeout time.Duration) {
 	s.sysd.closeStreams()
+	s.docker.closeStreams()
 	done := make(chan struct{})
 	go func() {
 		s.gs.GracefulStop()

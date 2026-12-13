@@ -3,6 +3,7 @@
 /s9s-agent/s9s-agent
 /s9s-core/bin/
 /s9s-agent/bin/
+/s9s-desktop/bin/
 
 # Real key material — never commit (keygen output lands here)
 controller.toml

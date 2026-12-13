@@ -1,7 +1,7 @@
 # Status
 
-**Last updated:** 2026-12-10
-**Milestone in progress:** none — M8 approved, **M9 delivered, awaiting approval**. **v1 TUI is complete.**
+**Last updated:** 2026-12-12
+**Milestone in progress:** none — M10 approved, **M11 delivered on Fyne, awaiting approval**. **v1 TUI is complete.**
 **Spec:** [`prompt.md`](prompt.md) (v1) · **How we work:** [`../contributing.md`](../contributing.md)
 
 This is the only progress tracker for the whole project (TUI, core, and the
@@ -15,8 +15,9 @@ the state, and record *evidence*, not intentions.
 | --- | --- |
 | `s9s/` (v1 TUI) | Go module `s9s`: seven source files, six test files, `README.md`, pinned dependencies, verification harness in `tools/ptycheck.py`. No git repo yet. |
 | `s9s-core/` (shared module) | **Builds and tests green 2026-12-09 (M7).** Proto + gRPC client, Ed25519 auth + keygen, local systemd and Docker/Podman clients. Agent/GUI not started. |
-| `s9s-agent/` | **M9 delivered 2026-12-10**: read-only systemd RPCs + host health, signed-request auth, live-verified on this PC. Containers/controls next (M10). |
-| `s9s-desktop/`, `ansible-s9s-agent/` | Planned — nothing scaffolded (v2 spec approved, milestones 11–14). |
+| `s9s-agent/` | **M10 delivered 2026-12-12**: systemd + container RPCs (read + confirm-gated controls), signed-request auth, live-verified incl. full container lifecycle on Podman. |
+| `s9s-desktop/` | **M11 re-delivered 2026-12-12 on Fyne v2.8.4** (owner switched off Wails — no HTML/CSS/JS): pure Go window with hosts table + health colours, refresh button, F5, config banner. Gates green; screenshot verification pending. Unit/log/container views next (M12–13). |
+| `ansible-s9s-agent/` | Planned — nothing scaffolded (M14). |
 | Milestone 1 — skeleton | **Delivered 2026-11-24** |
 | Milestone 2 — service list | **Delivered 2026-11-24** |
 | Milestone 3 — filter | **Delivered 2026-11-24** |
@@ -25,7 +26,9 @@ the state, and record *evidence*, not intentions.
 | Milestone 6 — polish | **Delivered 2026-11-25**; owner moved on to v2 work 2026-12-09 |
 | Milestone 7 — s9s-core repair | **Delivered 2026-12-09, approved** (Podman fully live-verified) |
 | Milestone 8 — core public API | **Delivered 2026-12-09, approved** |
-| Milestone 9 — agent skeleton + systemd read-only | **Delivered 2026-12-10**, awaiting approval |
+| Milestone 9 — agent skeleton + systemd read-only | **Delivered 2026-12-10, approved** |
+| Milestone 10 — agent containers + controls | **Delivered 2026-12-12, approved** |
+| Milestone 11 — desktop skeleton | **Delivered 2026-12-12** (Wails v3.1.0), **re-delivered 2026-12-12 on Fyne v2.8.4**, awaiting approval |
 
 ### Environment — current machine (verified 2026-12-09 by running the commands)
 
@@ -67,16 +70,18 @@ build (`GOTOOLCHAIN=auto`, the default). No global install required.
 | 4 | Unit file view: `systemctl cat` + `systemctl show` properties, scroll | Delivered 2026-11-24 | `go test ./...` green (`systemctl show` parsing incl. values with `=`, 6-200 column widths, 3-40 row heights, scroll clamps, stale results ignored); `tools/ptycheck.py` green: real properties and real file text on screen, `j`/`G`/`g` scroll, `esc` back, not-found unit explained, error body replaces the view | File is wrapped, not cut; missing unit file is data, not an error |
 | 5 | Live logs: stream, follow/scroll, priority colors, clean process shutdown | Delivered 2026-11-24 | `go test ./...` green (string+array MESSAGE, µs timestamps, null/garbage skipped, priority colours, 6000-line cap, follow/pause/resume, stale streams, double close); `tools/ptycheck.py` green against a fake journalctl (all four priority colours on screen, byte-array line shows "hi", stream end banner, `r` restarts, 6000-line burst keeps the newest and drops the oldest, resize) **and** against the real journal; process dies on `esc`, on `q`, and on SIGKILL; no zombies | 113 screen checks; real data on this box is priority 6 strings |
 | 6 | Polish: consistent footers, all error states, README key list, `gofmt`/`go vet` clean | Delivered 2026-11-25 | `README.md` written and checked against the real footers; temporary `WxH` readout removed and a test asserts it stays gone; log view now explains a dying stream (`reason` line) and a permission failure (`systemd-journal`/`adm` hint); `journalctl` missing shows its own banner, and a permission failure shows the reason plus the group hint; `gofmt`/`go vet` clean; 127 screen checks, 0 failures | Size readout removal verified at 110/70/40/24/160 columns |
+| 11 | Desktop skeleton: Wails v3.1.0 window, hosts.toml loader, concurrent health checks, plain HTML/CSS/JS hosts view | Delivered 2026-12-12 | Gates green in all 4 projects (8 test packages; desktop tests use `-tags purego`); root make build/test green. **GUI screenshot-verified on this PC** (spectacle): healthy row shows real agent info (workpc, Ubuntu 26.04, uptime, agent 0.1.0), dead host shows red badge + RPC error, missing-config shows a wrapping warning banner with the expected path; refresh button present; processes cleaned after | Built with the **purego backend** (CGO_ENABLED=0 -tags purego): GTK4/WebKitGTK6 runtime libs already present, no installs needed; wails3 CLI v3.1.0 installed the same way. Found+fixed core nil-pointer panic on sparse pb responses (nil Host/Info/Unit) with regression test |
+| 10 | Agent containers + controls: DockerService (list/inspect/logs/stats), ControlUnit + ControlContainer with confirm enforcement, docker streams in shutdown | Delivered 2026-12-12 | Gates green in all 3 projects (7 test packages ok, root make build/test green). **Live on Podman 5.7**: list (2 containers, states mapped), inspect (4517-byte config), confirm=false → FailedPrecondition for both control kinds, disposable busybox container lifecycle **created→start→running→stats (mem 1.3 MB/64 GB, pids 1)→stop→exited→remove→gone** entirely via signed RPCs, 3 log lines from s9s-hello, ControlUnit on nonexistent unit → success=false exit 5 (no state change); SIGTERM clean, pgrep journalctl/agent clean; disposable container removed by the remove RPC, s9s-hello fixture kept | busybox:latest pulled (~4 MB) for the controllable fixture; hello image is scratch-based (no shell) so it cannot hold a running state |
 | 9 | Agent skeleton + systemd read-only: new `s9s-agent` module, TOML config, signed-request auth, HostService + SystemdService (ListUnits/GetUnit/StreamLogs) | Delivered 2026-12-10 | All gates green in all 3 projects (gofmt empty, vet/build clean, tests: s9s 1 pkg, core 5 pkgs, agent 1 pkg incl. 6 bufconn end-to-end auth tests); root `make build test` green. **Live on this PC**: agent on 127.0.0.1:5999 with keygen-generated keys; signed client got HealthCheck (workpc, Ubuntu 26.04, kernel 7.0.0-48), ListUnits **228 services / 40 running**, GetUnit accounts-daemon.service (2170-byte file), StreamLogs 5 real journal lines + clean end, follow stream opened/closed; SIGTERM → "closing log streams" → "stopped"; `pgrep -x journalctl` and `pgrep -x s9s-agent` clean; scratch client + temp keys removed | ControlUnit answers Unimplemented (M10); negative auth proven: no metadata, unknown key, stale (400s) timestamp, unauthenticated stream all rejected |
 | 8 | Core public API: `internal/*` → `pkg/*`, imports updated, external-module import proof | Delivered 2026-12-09 | `gofmt -l .` empty, `go vet`/`go build` clean, `go test -count=1 ./...` green (5 packages, 35 cases incl. new `TestNewClientWithoutOpts`); throwaway consumer module in /tmp (separate module, `replace` to s9s-core) imported **all five pkg packages + gen/proto** and ran: types/auth/systemd/docker/grpc/proto all OK, Podman socket found; consumer removed after; root `make build test` green | Found+fixed: `grpc.NewClient` needs explicit transport credentials on newer grpc (consumer resolved v1.85.0 via MVS vs core's v1.67.1) — client now defaults to plaintext per spec, caller opts override for future TLS |
 | 7 | s9s-core repair: proto wiring, real log streaming, Docker v28 + Podman client, auth fix, tests, one tracker/one spec | Delivered 2026-12-09 | `make proto` regenerates with local plugins (no network, exit 0 twice); `gofmt -l .` empty, `go vet ./...` clean, `go build ./...` ok, `go test -count=1 ./...` green — 34 test cases across 5 packages (types, systemd incl. real journal fixture + fake-journalctl stream/kill/stderr tests, docker mapping + Podman fallbacks, auth roundtrips + no-private-key-leak test, grpc pb conversions); keygen `generate` + `public-key` ran successfully; TUI regression: build + 54 tests green, gofmt/vet clean; root `make build` + `make test` green for both projects (new `s9s/Makefile`); `pgrep -x journalctl` clean after tests | Docker SDK upgraded v27.1.0 → v28.5.2+incompatible (owner decision); grpc-gateway dropped (owner decision); live Podman check **not run** — socket not active; `golangci-lint` not installed, root `make lint` not run; TUI ptycheck not re-run (TUI code untouched) |
 
 ## Next step
 
-**Milestone 9 awaits the owner's OK.** After that: **Milestone 10 — agent
-containers + controls** (spec Part 2): DockerService read RPCs against real
-Podman (`s9s-hello` fixture), ControlUnit/ControlContainer with `confirm`
-enforcement, clean shutdown already in place, process hygiene checks.
+**Milestone 11 awaits the owner's OK** (owner click-checklist in the delivery
+report). After that: **Milestone 12 — desktop systemd views** (unit list with
+counts/colors/filter, unit-file view, live logs with follow/pause and priority
+colors). M10+M11 changes are **not committed yet**.
 
 The v1 out-of-scope list (CPU/memory metrics, start/stop/restart actions, mouse
 support, config files, remote hosts, non-systemd platforms) applies to the
@@ -218,6 +223,58 @@ files via the agent, and the TUI itself stays untouched.
 - Agent module uses `replace ../s9s-core` for standalone builds; go.work lists
   all three modules; root Makefile PROJECTS includes s9s-agent.
 
+### Milestone 10 decisions (2026-12-12)
+
+- Control RPCs reject `confirm=false` with `FailedPrecondition` **before**
+  touching systemd or the container socket; the GUI confirmation dialog (M13)
+  is the only intended producer of `confirm=true`.
+- A host without a container socket still starts and serves systemd; the
+  DockerService answers `Unavailable` with the podman.socket hint. The client
+  is created once at startup and logged if absent.
+- Docker log/stats streams are tracked like journal streams and closed by
+  `Shutdown` before GracefulStop (same hang-avoidance reason).
+- Control-path tests never change system state: confirm-rejection tests plus
+  a confirmed control on a *nonexistent* unit (full auth→exec→error-response
+  path, exit 5). Positive container lifecycle was proven live on a disposable
+  busybox container that the remove RPC deleted afterwards.
+- `quay.io/podman/hello` is scratch-based (no shell/sleep): fine as a log
+  fixture, useless for holding a running state — hence busybox for lifecycle.
+
+### Milestone 11 decisions (2026-12-12)
+
+- **purego backend** for Wails v3 on Linux (`CGO_ENABLED=0 -tags purego`):
+  dlopens GTK4/WebKitGTK6 at runtime; the runtime libs were already installed,
+  so no system changes were needed. The cgo backend (dev headers) and the
+  pre-approved v2.17.2 fallback remain the escape hatches if purego misbehaves.
+  The wails3 CLI is installed the same way (`-tags purego`).
+- Frontend is plain HTML/CSS/JS in `frontend/dist/`, no bundler; generated JS
+  bindings are **committed** (regenerate with `make bindings` after service
+  changes) so a fresh clone runs without the CLI.
+- `--config` flag on the desktop for development/tests; default stays
+  `~/.config/s9s/hosts.toml`.
+- Host checks run concurrently with a 3s per-host timeout; a dead or
+  auth-rejecting host becomes an error row, never a hang or a hidden host.
+- GUI verification on this PC uses `spectacle --background --nonotify`
+  screenshots inspected by the assistant; the owner still clicks the
+  per-milestone checklist (assistant cannot click).
+- The GUI stack is **Fyne v2.8.4**, not Wails (owner decision 2026-12-12; the
+  owner prefers not to maintain HTML/CSS/JS at all). Pure Go widgets: no
+  frontend files, no WebKit/GTK, no generated bindings, no wails3 CLI.
+  `config.go`/`hosts_service.go` were already Wails-free and survived the
+  switch unchanged; `main.go` + new `ui.go` + `uptime.go` replaced the
+  WebView entrypoint, and `frontend/` was deleted.
+- Fyne needs cgo plus the X11/GL dev symlinks its GLFW links against. One
+  package is missing on this machine: `libxxf86vm-dev` (runtime lib present,
+  no `.so` link) — owner installs `sudo apt install libxxf86vm-dev`. Until
+  then, local builds and tests work with
+  `CGO_LDFLAGS="-L$HOME/lib" go build|test` (symlink `~/lib/libXxf86vm.so`
+  → the installed `libXxf86vm.so.1`).
+- Fyne v2.8.4 API facts worth remembering: `RichText.Segments` takes
+  `*widget.TextSegment` pointers; label alignment is `fyne.TextAlignTrailing`;
+  `widget.Table` has no `ShowSeparator` field.
+- Core fix found by desktop tests: pb→types converters now tolerate nil
+  Host/Info/Unit/Container submessages (zero values, no panic).
+
 ## Gotchas (verified; do not re-break)
 
 - **Startup query delay.** `bubbletea v1.3.4` calls
@@ -339,8 +396,11 @@ All six spec traps are covered by tests (2026-11-24):
 
 | Date | Change |
 | --- | --- |
+| 2026-12-12 | **Desktop GUI switched Wails → Fyne v2.8.4 (owner decision: no HTML/CSS/JS).** Wails entrypoint + `frontend/` removed; new Fyne `main.go`/`ui.go` + `uptime.go` (host table with healthy/down colours, error in hostname cell, refresh button + F5, config banner); `HostStatus` JSON tags dropped; Makefile simplified (build/run/test/fmt/vet/clean, no bindings); `go.mod` now pins `fyne.io/fyne/v2@v2.8.4`. Gates: build/vet/test/gofmt green (tests need `CGO_LDFLAGS=-L$HOME/lib` until `libxxf86vm-dev` is installed). Spec, status, root README, contributing updated. Not committed yet. |
 | 2026-12-09 | M7 approved by owner; Podman socket enabled. Added opt-in read-only live test `internal/docker/live_test.go` (skips unless `S9S_PODMAN_LIVE=1`); suite still green. Owner ran it: **PASS** (list only, 0 containers). |
 | 2026-12-09 | v2 spec review answers recorded: TLS **later** with reserved config fields (`[agent.tls]`, per-host `ca_file`); Wails **v2.17.2 fallback approved** if v3.1.0 blocks M11; dev-header install command handed to owner (`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev`; gcc/pkg-config/make/build-essential verified present). Spec still awaits overall approval. |
+| 2026-12-12 | **Milestone 11 delivered: s9s-desktop skeleton.** New module (config/hosts_service/main + plain frontend + committed bindings + Makefile + README); purego build; hosts view screenshot-verified (healthy + down + missing-config states); core nil-submessage panic fixed; go.work/root Makefile include desktop. Not committed yet. |
+| 2026-12-12 | **Milestone 10 delivered: agent containers + controls.** `docker_service.go` (list/inspect/log stream/stats stream/ControlContainer), ControlUnit implemented, confirm enforcement, docker streams in shutdown, converters, 4 new tests + M9 unimplemented-test replaced; live-verified full container lifecycle on Podman via signed RPCs. Not committed yet. |
 | 2026-12-10 | **Milestone 9 delivered: s9s-agent.** New module (config/server/systemd_service/host_service/convert/main + Makefile + example config + README); per-request signing in pkg/auth + pkg/grpc (`NewClientWithToken`); `ParseAuthorizedKeysFile` implemented; keygen auth-config aligned to agent format; bufconn auth tests (positive + 4 negative); live-verified against real systemd (228 services) with clean SIGTERM shutdown and zero process leftovers. |
 | 2026-12-09 | **Milestone 8 delivered: core public API.** `internal/{types,auth,grpc,systemd,docker}` → `pkg/`; all imports updated; `internal/` removed; grpc client defaults to explicit plaintext credentials (fixes newer-grpc rejection, found by the external consumer proof); new regression test; README updated; consumer module proved external import then removed. |
 | 2026-12-09 | **v2 spec approved by owner.** M8 queued, not started (owner break). GUI dev headers installed and verified just before approval. |

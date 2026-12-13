@@ -1,0 +1,92 @@
+package main
+
+import (
+	"context"
+	"sync"
+	"time"
+
+	s9sgrpc "github.com/eneso/s9s-core/pkg/grpc"
+	"github.com/eneso/s9s-core/pkg/types"
+	"google.golang.org/grpc"
+)
+
+// HostStatus is one row of the hosts view, shaped for the frontend.
+type HostStatus struct {
+	Name          string
+	Address       string
+	Healthy       bool
+	Error         string
+	Hostname      string
+	OS            string
+	Kernel        string
+	UptimeSeconds int64
+	AgentVersion  string
+}
+
+type HostsService struct {
+	cfg     *Config
+	cfgErr  error
+	cfgPath string
+	timeout time.Duration
+	// dialOpts lets tests reach an in-memory server; nil in production.
+	dialOpts []grpc.DialOption
+}
+
+func NewHostsService(path string) *HostsService {
+	cfg, err := LoadConfig(path)
+	return &HostsService{cfg: cfg, cfgErr: err, cfgPath: path, timeout: 3 * time.Second}
+}
+
+func (s *HostsService) ConfigPath() string { return s.cfgPath }
+
+func (s *HostsService) ConfigError() string {
+	if s.cfgErr != nil {
+		return s.cfgErr.Error()
+	}
+	return ""
+}
+
+// ListHosts checks every configured host concurrently; one dead host never
+// blocks or hides the others.
+func (s *HostsService) ListHosts() []HostStatus {
+	if s.cfg == nil {
+		return nil
+	}
+	out := make([]HostStatus, len(s.cfg.Hosts))
+	var wg sync.WaitGroup
+	for i, h := range s.cfg.Hosts {
+		wg.Add(1)
+		go func(i int, h HostConfig) {
+			defer wg.Done()
+			out[i] = s.check(h)
+		}(i, h)
+	}
+	wg.Wait()
+	return out
+}
+
+func (s *HostsService) check(h HostConfig) HostStatus {
+	st := HostStatus{Name: h.Name, Address: s.cfg.Target(h)}
+	ctx, cancel := context.WithTimeout(context.Background(), s.timeout)
+	defer cancel()
+
+	c, err := s9sgrpc.NewClientWithToken(st.Address, s.cfg.token, s.dialOpts...)
+	if err != nil {
+		st.Error = err.Error()
+		return st
+	}
+	defer c.Close()
+
+	resp, err := c.HealthCheck(ctx, &types.HealthCheckRequest{})
+	if err != nil {
+		st.Error = err.Error()
+		return st
+	}
+	st.Healthy = resp.Healthy
+	st.Hostname = resp.Info.Hostname
+	st.OS = resp.Info.OS
+	st.Kernel = resp.Info.Kernel
+	st.UptimeSeconds = resp.Info.UptimeSeconds
+	st.AgentVersion = resp.Info.AgentVersion
+	return st
+}

@@ -43,6 +43,8 @@ docs/status.md                   the one progress tracker for the whole project
 contributing.md                  this file
 s9s/                             the v1 TUI (layout below is relative to s9s/)
 s9s-core/                        shared v2 module: proto, gRPC, auth, local clients
+s9s-agent/                       gRPC agent for VMs (systemd + containers)
+s9s-desktop/                     Fyne GUI (pure Go, no frontend files)
 .opencode/skills/careful-engineering/
                                  how the work is carried out (internal)
 go.mod, go.sum                   module s9s + pinned dependencies

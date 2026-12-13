@@ -4,9 +4,12 @@ gRPC agent for the s9s project. Runs on a host (VM or this PC), exposes its
 systemd units over the network, authenticated with Ed25519-signed requests.
 Part of v2 — see `../docs/prompt.md` Part 2.
 
-**Status (Milestone 9):** read-only systemd RPCs (`ListUnits`, `GetUnit`,
-`StreamLogs`) plus `HostService` health/info. Container RPCs and control
-actions arrive in Milestone 10. `ControlUnit` answers `Unimplemented` for now.
+**Status (Milestone 10):** systemd RPCs (`ListUnits`, `GetUnit`, `StreamLogs`),
+container RPCs (`ListContainers`, `GetContainer`, `StreamContainerLogs`,
+`GetContainerStats`) and `HostService` health/info. Control actions
+(`ControlUnit`, `ControlContainer`) work but **require `confirm=true`**;
+without it the agent answers `FailedPrecondition`. Hosts without a container
+socket still serve systemd; container RPCs answer `Unavailable` with a hint.
 
 ## Build and run (development)
 
