@@ -22,12 +22,13 @@ const (
 )
 
 type hostsView struct {
-	win        fyne.Window
-	svc        *HostsService
-	table      *widget.Table
-	banner     *widget.RichText
-	summary    *widget.Label
-	refreshBtn *widget.Button
+	win          fyne.Window
+	svc          *HostsService
+	table        *widget.Table
+	banner       *widget.RichText
+	summary      *widget.Label
+	refreshBtn   *widget.Button
+	onHostSelect func(name string)
 
 	rows     []HostStatus
 	checking bool
@@ -59,6 +60,12 @@ func (v *hostsView) content() fyne.CanvasObject {
 			cell.Segments = v.hostSegments(v.rows[id.Row-1], id.Col)
 		},
 	)
+	v.table.OnSelected = func(id widget.TableCellID) {
+		if id.Row == 0 || v.onHostSelect == nil {
+			return
+		}
+		v.onHostSelect(v.rows[id.Row-1].Name)
+	}
 	for i, w := range hostColumnWidths {
 		v.table.SetColumnWidth(i, w)
 	}

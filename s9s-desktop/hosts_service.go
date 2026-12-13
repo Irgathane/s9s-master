@@ -90,3 +90,39 @@ func (s *HostsService) check(h HostConfig) HostStatus {
 	st.AgentVersion = resp.Info.AgentVersion
 	return st
 }
+
+// ClientForHost returns a connected gRPC client for the given host name,
+// or an error if the host is not found or connection fails.
+// Caller must Close() the client when done.
+func (s *HostsService) ClientForHost(name string) (s9sgrpc.AgentClient, error) {
+	if s.cfg == nil {
+		return nil, nil
+	}
+	for _, h := range s.cfg.Hosts {
+		if h.Name == name {
+			addr := s.cfg.Target(h)
+			return s9sgrpc.NewClientWithToken(addr, s.cfg.token, s.dialOpts...)
+		}
+	}
+	return nil, nil
+}
+
+// HostRef returns the types.HostRef for the given host name.
+func (s *HostsService) HostRef(name string) types.HostRef {
+	if s.cfg == nil {
+		return types.HostRef{}
+	}
+	for _, h := range s.cfg.Hosts {
+		if h.Name == name {
+			return types.HostRef{
+				Name:       h.Name,
+				Address:    h.Address,
+				AgentPort:  h.AgentPort,
+				SSHUser:    h.SHUser,
+				SSHKeyPath: h.SHKey,
+				Token:      s.cfg.ControllerPrivateKey,
+			}
+		}
+	}
+	return types.HostRef{}
+}
