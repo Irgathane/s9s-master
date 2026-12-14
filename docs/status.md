@@ -1,7 +1,7 @@
 # Status
 
 **Last updated:** 2026-12-12
-**Milestone in progress:** none — M10+M11+M12 **committed 2026-12-14**. **v1 TUI is complete.**
+**Milestone in progress:** none — M10+M11+M12+M13 **committed 2026-12-14**. **v1 TUI is complete.**
 **Spec:** [`prompt.md`](prompt.md) (v1) · **How we work:** [`../contributing.md`](../contributing.md)
 
 This is the only progress tracker for the whole project (TUI, core, and the
@@ -16,7 +16,7 @@ the state, and record *evidence*, not intentions.
 | `s9s/` (v1 TUI) | Go module `s9s`: seven source files, six test files, `README.md`, pinned dependencies, verification harness in `tools/ptycheck.py`. No git repo yet. |
 | `s9s-core/` (shared module) | **Builds and tests green 2026-12-09 (M7).** Proto + gRPC client, Ed25519 auth + keygen, local systemd and Docker/Podman clients. Agent/GUI not started. |
 | `s9s-agent/` | **M10 delivered 2026-12-12**: systemd + container RPCs (read + confirm-gated controls), signed-request auth, live-verified incl. full container lifecycle on Podman. |
-| `s9s-desktop/` | **M12 committed 2026-12-14 on Fyne v2.8.4**: three-pane layout (hosts | unit list | unit-file/logs), unit table with filter + counts + state colors, live log streaming (follow/pause, priority colors, export), read-only per spec. Gates green; E2E verified with real agent. Container views next (M13). |
+| `s9s-desktop/` | **M13 committed 2026-12-14 on Fyne v2.8.4**: host sidebar + stats bar (CPU/RAM/Disk/Net), two tabs (systemd Logs / Docker Logs) with filterable tables, live log streaming (follow/pause/export, priority colors), read-only per spec. Host stats auto-refresh 3s from /proc. Gates green; E2E verified with real agent. |
 | `ansible-s9s-agent/` | Planned — nothing scaffolded (M14). |
 | Milestone 1 — skeleton | **Delivered 2026-11-24** |
 | Milestone 2 — service list | **Delivered 2026-11-24** |
@@ -30,6 +30,7 @@ the state, and record *evidence*, not intentions.
 | Milestone 10 — agent containers + controls | **Delivered 2026-12-12, approved** |
 | Milestone 11 — desktop skeleton | **Committed 2026-12-12** (Wails v3.1.0 delivered, re-delivered on Fyne v2.8.4, committed) |
 | Milestone 12 — desktop systemd views | **Committed 2026-12-14** (unit list/filter/colors, unit file view, live logs with follow/pause/priority colors/export, read-only) |
+| Milestone 13 — desktop container views | **Committed 2026-12-14** (host sidebar + stats bar, systemd/Docker tabs, container list with filter/colors, live container logs follow/pause/export, read-only) |
 
 ### Environment — current machine (verified 2026-12-09 by running the commands)
 
@@ -79,9 +80,8 @@ build (`GOTOOLCHAIN=auto`, the default). No global install required.
 
 ## Next step
 
-**Milestone 13 — Desktop container views** (container table list/inspect/stats/logs,
-container controls start/stop/restart with confirm-gated dialogs, parity with
-agent DockerService). M10, M11, M12 are committed and pushed.
+**Milestone 14 — ansible-s9s-agent** (Ansible role to deploy agent + keys on targets;
+controller `hosts.toml` managed by Ansible). M10–M13 are committed and pushed.
 
 The v1 out-of-scope list (CPU/memory metrics, start/stop/restart actions, mouse
 support, config files, remote hosts, non-systemd platforms) applies to the
@@ -396,6 +396,7 @@ All six spec traps are covered by tests (2026-11-24):
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | **Milestone 13 committed** — Desktop container views on Fyne v2.8.4: host sidebar (hosts table with health/status) + top stats bar (CPU%/RAM%/Disk GB/Net MB/s auto-refresh 3s via /proc), two tabs **systemd Logs** / **Docker Logs** each with filterable table (counts + state colors: running=green, paused=yellow, exited/dead=dim, restarting=yellow) and live log streaming (Follow/Stop, Pause/Resume, priority colors OUT=default/ERR=red, Export to file). Click host → refresh stats + tabs; click unit/container → live logs; `Esc` back; `F5` refresh. Added: `containers_service.go` (gRPC wrapper for List/Get/Logs/Stats/Control), `containers_view.go` (container table), `container_logs_view.go` (streaming logs), `host_service.go` extended with host stats; updated `main.go` with HSplit + tabs + stats ticker; proto `HostInfo` extended with 7 resource fields (CPU%, memory%, disk total/used/free, net RX/TX bytes/sec); agent `host_service.go` implements all 7 collectors via /proc. All gates green (gofmt/vet/build/test); E2E verified with real agent on 127.0.0.1:15999; screenshot captured. |
 | 2026-12-14 | **Milestone 12 committed** — Desktop systemd views on Fyne v2.8.4: three-pane layout (hosts sidebar | unit list | unit file / live logs), unit table with filter + counts (total/running/failed) + state colors (running=green, failed=red, activating=yellow, other=dim), live log streaming with Follow/Stop, Pause/Resume, priority colors (0-3=red, 4=yellow, 7=dim, else=default), Export logs to file; read-only per spec (no control buttons). Navigation: click host → units, click unit → unit file, `l`/logs tab → live logs, `Esc` back, `F5` refresh. Added `units_service.go` (gRPC wrapper), `units_view.go`, `unitfile_view.go`, `logs_view.go`; wired in `main.go` state machine; `ui.go` host table selection callback; `hosts_service.go` `ClientForHost`/`HostRef` helpers. All gates green (gofmt/vet/build/test); E2E verified with real agent on 127.0.0.1:15999; screenshot captured. |
 | 2026-12-12 | **Desktop GUI switched Wails → Fyne v2.8.4 (owner decision: no HTML/CSS/JS).** Wails entrypoint + `frontend/` removed; new Fyne `main.go`/`ui.go` + `uptime.go` (host table with healthy/down colours, error in hostname cell, refresh button + F5, config banner); `HostStatus` JSON tags dropped; Makefile simplified (build/run/test/fmt/vet/clean, no bindings); `go.mod` now pins `fyne.io/fyne/v2@v2.8.4`. Gates: build/vet/test/gofmt green (tests need `CGO_LDFLAGS=-L$HOME/lib` until `libxxf86vm-dev` is installed). Spec, status, root README, contributing updated. Not committed yet. |
 | 2026-12-09 | M7 approved by owner; Podman socket enabled. Added opt-in read-only live test `internal/docker/live_test.go` (skips unless `S9S_PODMAN_LIVE=1`); suite still green. Owner ran it: **PASS** (list only, 0 containers). |

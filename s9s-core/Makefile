@@ -22,6 +22,9 @@ proto-protoc:
 		--go_out=$(GEN_DIR) --go_opt=paths=source_relative \
 		--go-grpc_out=$(GEN_DIR) --go-grpc_opt=paths=source_relative \
 		$(PROTO_DIR)/s9s.proto
+	@# Fix import path: move generated files up one level
+	@mv $(GEN_DIR)/proto/* $(GEN_DIR)/ 2>/dev/null || true
+	@rmdir $(GEN_DIR)/proto 2>/dev/null || true
 
 # Generate all code
 generate: proto

@@ -296,6 +296,14 @@ message HostInfo {
   int64 uptime_seconds = 6;
   bool agent_connected = 7;
   string agent_version = 8;
+  // Host resource stats (whole numbers)
+  int64 cpu_percent = 9;           // total CPU usage % (0-100)
+  int64 memory_percent = 10;       // total RAM usage % (0-100)
+  int64 disk_total_bytes = 11;     // total disk space for /
+  int64 disk_used_bytes = 12;      // used disk space for /
+  int64 disk_free_bytes = 13;      // free disk space for /
+  int64 net_rx_bytes_per_sec = 14; // network RX bytes/sec
+  int64 net_tx_bytes_per_sec = 15; // network TX bytes/sec
 }
 
 message HealthCheckRequest {
