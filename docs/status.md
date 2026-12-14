@@ -79,10 +79,9 @@ build (`GOTOOLCHAIN=auto`, the default). No global install required.
 
 ## Next step
 
-**Milestone 11 awaits the owner's OK** (owner click-checklist in the delivery
-report). After that: **Milestone 12 — desktop systemd views** (unit list with
-counts/colors/filter, unit-file view, live logs with follow/pause and priority
-colors). M10+M11 changes are **not committed yet**.
+**Milestone 13 — Desktop container views** (container table list/inspect/stats/logs,
+container controls start/stop/restart with confirm-gated dialogs, parity with
+agent DockerService). M10, M11, M12 are committed and pushed.
 
 The v1 out-of-scope list (CPU/memory metrics, start/stop/restart actions, mouse
 support, config files, remote hosts, non-systemd platforms) applies to the
