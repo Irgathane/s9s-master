@@ -6,21 +6,27 @@ no frontend directory, no bundler, no generated JS bindings and no `wails3`
 CLI. (Wails v3.1.0 was used for M11 first; the owner switched to Fyne on
 2026-12-12 to keep the project Go-only — see `docs/status.md` → Decisions.)
 
-## What it does (M11)
+## What it does (M13)
 
-Opens a window titled **s9s** and reads a hosts config (`hosts.toml`),
-then checks every host's agent **concurrently** (3s timeout each) and shows a
-table: host, healthy/down status (coloured), hostname, OS, uptime, agent
-version. A dead host shows its error in the table — never a hang, never a
-hidden row. A missing or broken config shows a yellow banner with the problem
-and the expected path; the window still opens.
+Opens a window titled **s9s** and reads a hosts config (`hosts.toml`).
 
-- **Refresh** button (disabled while checking) and **F5** re-check all hosts.
-- Uptime renders as the two most significant units (`5d 3h`, `3h 24m`, …).
+- **Hosts view:** checks every host's agent **concurrently** (3s timeout each)
+  and shows host, healthy/down status (coloured), hostname, OS, uptime, agent
+  version. A dead host shows its error in the table — never a hang, never a
+  hidden row. A missing or broken config shows a yellow banner; the window
+  still opens. **Refresh** button (disabled while checking) and **F5** re-check.
+- **Host screen (M13):** sidebar + stats bar (CPU%, RAM%, disk, net — auto
+  refresh 3s) and two tabs: **systemd** (unit list with filter/counts/state
+  colours → unit file or live logs) and **Docker** (container list → live
+  container logs). Logs support follow/pause, priority colours and export.
+- Navigation: click host → tabs; click unit/container → logs; **Esc** back.
+- Read-only: no control buttons yet (controls exist agent-side, gated by
+  `confirm=true`, and arrive in the GUI later).
 
-The checking logic lives in `hosts_service.go` (pure Go, unit-tested with an
-in-memory gRPC stub); `ui.go` is the widget layer, `uptime.go` the formatting
-helper with its own test.
+Uptime renders as the two most significant units (`5d 3h`, `3h 24m`, …).
+Service wrappers (`hosts_service.go`, `units_service.go`,
+`containers_service.go`) are pure Go over the core gRPC client; the `*_view.go`
+files are the Fyne widget layer.
 
 ## Build and run
 
@@ -71,16 +77,28 @@ later features and parsed but unused today.
 ## Layout
 
 ```
-main.go            app + window, --config flag, F5 wiring
-config.go          hosts.toml types + validation (pure Go)
-hosts_service.go   concurrent agent health checks (pure Go)
-hosts_service_test.go
-config_test.go     config loading/validation tests
-ui.go              hosts table, banner, refresh (Fyne widgets)
-uptime.go          formatUptime helper
-uptime_test.go
-Makefile           build / run / test / fmt / vet / clean
+main.go               app + window, --config flag, F5/Esc wiring, navigation
+config.go             hosts.toml types + validation (pure Go)
+hosts_service.go      concurrent agent health checks (pure Go)
+units_service.go      systemd gRPC wrapper
+containers_service.go container gRPC wrapper
+ui.go                 hosts table, banner, refresh (Fyne widgets)
+units_view.go         unit list + filter + counts
+unitfile_view.go      read-only unit file viewer
+logs_view.go          systemd live logs (follow/pause/export)
+containers_view.go    container list + filter
+container_logs_view.go container live logs
+uptime.go             formatUptime helper
+*_test.go             config, services (bufconn stubs), fyne/test UI harness
+Makefile              build / run / test / fmt / vet / clean
 ```
+
+## Tests
+
+`make test` runs the pure-Go tests (config, services against in-memory gRPC
+stubs) **and the Fyne UI harness** (`fyne.io/fyne/v2/test`): it taps the
+Refresh button, types into the unit filter, selects table rows and asserts
+banner/counts/cell text — headless, no pointer or display needed.
 
 ## Gates
 

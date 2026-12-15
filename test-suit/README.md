@@ -5,16 +5,19 @@ Local libvirt VMs for testing s9s desktop against real systemd + Docker workload
 ## Prerequisites
 
 ```bash
-# On Ubuntu/Debian host
+# On Ubuntu/Debian host. Ubuntu 26.04+ has no qemu-kvm package:
+# use qemu-system-x86 + qemu-utils instead.
 sudo apt update
 sudo apt install -y \
-    qemu-kvm libvirt-daemon-system libvirt-clients bridge-utils \
+    qemu-system-x86 qemu-utils libvirt-daemon-system libvirt-clients bridge-utils \
     cloud-image-utils genisoimage \
-    openjdk-21-jdk-headless \
     wget curl jq
 sudo usermod -aG libvirt,kvm $USER
 newgrp libvirt
 ```
+
+A host JDK is **optional**: `make build-jars` compiles in a Podman container
+(`eclipse-temurin:21-jdk-jammy`) when `javac` is absent.
 
 ## Quick Start
 

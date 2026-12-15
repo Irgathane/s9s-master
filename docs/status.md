@@ -293,6 +293,18 @@ files via the agent, and the TUI itself stays untouched.
   everything re-runnable from scratch (fresh VMs each session).
 - Core fix found by desktop tests: pb→types converters now tolerate nil
   Host/Info/Unit/Container submessages (zero values, no panic).
+- **Ubuntu 26.04 VM prereqs (2026-12-15, owner-verified):** `qemu-kvm` no
+  longer exists; installed `qemu-system-x86 qemu-utils cloud-image-utils`
+  instead (libvirt/groups/KVM already present). No host JDK: owner authorized
+  container compiles — `build-java-services.sh` falls back to
+  `podman run eclipse-temurin:21-jdk-jammy` when `javac` is absent.
+- **Fyne UI harness (2026-12-15, owner request):** `fyne.io/fyne/v2/test`
+  drives the real widgets headless — `test.Tap` on Refresh, `test.Type` into
+  the unit filter, `table.Select` for row callbacks, banner/counts/cell-text
+  assertions (`ui_test.go`, `units_view_test.go`, 5 tests). The test driver
+  runs `fyne.Do` synchronously, so concurrent refreshes are testable by
+  polling `checking`. No pointer automation (ydotool/MCP) needed for
+  regression; spectacle screenshots remain the visual proof.
 
 ## Gotchas (verified; do not re-break)
 
