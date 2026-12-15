@@ -31,6 +31,7 @@ the state, and record *evidence*, not intentions.
 | Milestone 11 — desktop skeleton | **Committed 2026-12-12** (Wails v3.1.0 delivered, re-delivered on Fyne v2.8.4, committed) |
 | Milestone 12 — desktop systemd views | **Committed 2026-12-14** (unit list/filter/colors, unit file view, live logs with follow/pause/priority colors/export, read-only) |
 | Milestone 13 — desktop container views | **Committed 2026-12-14** (host sidebar + stats bar, systemd/Docker tabs, container list with filter/colors, live container logs follow/pause/export, read-only) |
+| Milestone 13.1 — test-suit (VM infra) | **Planned** (libvirt VMs on 172.197.29.0/24, Ubuntu 24.04 cloud-img, cloud-init, java + docker-java profiles, make vms-up/down/destroy, gen-hosts-toml) |
 
 ### Environment — current machine (verified 2026-12-09 by running the commands)
 
@@ -80,8 +81,15 @@ build (`GOTOOLCHAIN=auto`, the default). No global install required.
 
 ## Next step
 
-**Milestone 14 — ansible-s9s-agent** (Ansible role to deploy agent + keys on targets;
-controller `hosts.toml` managed by Ansible). M10–M13 are committed and pushed.
+**Milestone 13.1 — test-suit (VM test infrastructure)** (libvirt VMs on dedicated
+bridge 172.197.29.0/24, Ubuntu 24.04 cloud-img, cloud-init provisioning). Two
+VM profiles: `java` (2-3 dummy systemd Java services) and `docker-java` (same
++ Docker CE + 2 busybox containers). `make vms-up` spins up fresh VMs from
+cloned qcow2; `make vms-down` stops; `make vms-destroy` deletes. Desktop
+`hosts.toml` generated via `make gen-hosts-toml` pointing to VM IPs:5999.
+After M13.1: **Milestone 14 — ansible-s9s-agent** (Ansible role to deploy
+agent + keys on targets; controller `hosts.toml` managed by Ansible).
+M10–M13 are committed and pushed.
 
 The v1 out-of-scope list (CPU/memory metrics, start/stop/restart actions, mouse
 support, config files, remote hosts, non-systemd platforms) applies to the
@@ -272,6 +280,17 @@ files via the agent, and the TUI itself stays untouched.
 - Fyne v2.8.4 API facts worth remembering: `RichText.Segments` takes
   `*widget.TextSegment` pointers; label alignment is `fyne.TextAlignTrailing`;
   `widget.Table` has no `ShowSeparator` field.
+- **M13.1 test-suit (VM test infra)**: libvirt VMs on dedicated bridge
+  172.197.29.0/24 (unusual subnet to avoid conflicts); Ubuntu 24.04
+  server cloud-img base; cloud-init provisioning (user-data + network-config);
+  two profiles: `java` (OpenJDK 21 + 2-3 dummy systemd Java services) and
+  `docker-java` (java profile + Docker CE + 2 busybox log-spamming containers);
+  libvirt network `s9s-test` with static IPs 172.197.29.10/11; `make vms-up`
+  clones qcow2 + generates cloud-init ISO; `make vms-destroy` removes VMs +
+  volumes; `make gen-hosts-toml` emits desktop `hosts.toml` with VM IPs:5999;
+  agent port 5999 on VMs (M14 deploys agent via Ansible); Java services are
+  simple `java -jar` systemd units writing timestamped logs to stdout/stderr;
+  everything re-runnable from scratch (fresh VMs each session).
 - Core fix found by desktop tests: pb→types converters now tolerate nil
   Host/Info/Unit/Container submessages (zero values, no panic).
 

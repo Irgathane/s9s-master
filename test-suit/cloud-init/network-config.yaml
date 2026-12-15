@@ -1,0 +1,19 @@
+#cloud-config
+# Network config for s9s test VMs
+# Static IP injected by create-vm.sh: {STATIC_IP}
+
+version: 2
+ethernets:
+  eth0:
+    addresses:
+      - {STATIC_IP}/24
+    routes:
+      - to: default
+        via: 172.197.29.1
+    nameservers:
+      addresses: [1.1.1.1, 8.8.8.8]
+    dhcp4: false
+    dhcp6: false
+    match:
+      macaddress: {MAC_ADDRESS}
+    set-name: eth0

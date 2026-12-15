@@ -28,8 +28,8 @@ func (s *ContainersService) ListContainers(ctx context.Context, host types.HostR
 
 func (s *ContainersService) GetContainer(ctx context.Context, host types.HostRef, idOrName string) (*types.GetContainerResponse, error) {
 	return s.client.GetContainer(ctx, &types.GetContainerRequest{
-		Host:      host,
-		IDOrName:  idOrName,
+		Host:     host,
+		IDOrName: idOrName,
 	})
 }
 

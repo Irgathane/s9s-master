@@ -1,0 +1,130 @@
+#cloud-config
+# User data for s9s test VMs
+# Profile is injected by create-vm.sh: {PROFILE} = java | docker-java
+
+hostname: s9s-test-{VMNAME}
+manage_etc_hosts: true
+
+users:
+  - name: ubuntu
+    groups: [adm, dialout, cdrom, floppy, sudo, audio, dip, video, plugdev, netdev, docker]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: true
+    ssh_authorized_keys:
+      - {SSH_PUBKEY}
+
+# Package updates and installs
+package_update: true
+package_upgrade: true
+packages:
+  - openjdk-21-jre-headless
+  - curl
+  - jq
+  - vim
+  - htop
+  - net-tools
+  - iproute2
+  - systemd
+  - ca-certificates
+  - gnupg
+  - lsb-release
+
+# Profile-specific packages
+{PROFILE_PACKAGES}
+
+# Write dummy Java services
+write_files:
+  - path: /opt/dummy1.jar
+    permissions: '0755'
+    content: |
+      {DUMMY1_JAR_BASE64}
+    encoding: base64
+  - path: /opt/dummy2.jar
+    permissions: '0755'
+    content: |
+      {DUMMY2_JAR_BASE64}
+    encoding: base64
+  - path: /opt/dummy3.jar
+    permissions: '0755'
+    content: |
+      {DUMMY3_JAR_BASE64}
+    encoding: base64
+
+  # Systemd service units for dummy Java apps
+  - path: /etc/systemd/system/dummy1.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Dummy Java Service 1
+      After=network.target
+      
+      [Service]
+      Type=simple
+      User=ubuntu
+      WorkingDirectory=/opt
+      ExecStart=/usr/bin/java -jar /opt/dummy1.jar
+      Restart=always
+      RestartSec=5
+      StandardOutput=journal
+      StandardError=journal
+      
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /etc/systemd/system/dummy2.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Dummy Java Service 2
+      After=network.target
+      
+      [Service]
+      Type=simple
+      User=ubuntu
+      WorkingDirectory=/opt
+      ExecStart=/usr/bin/java -jar /opt/dummy2.jar
+      Restart=always
+      RestartSec=5
+      StandardOutput=journal
+      StandardError=journal
+      
+      [Install]
+      WantedBy=multi-user.target
+
+  - path: /etc/systemd/system/dummy3.service
+    permissions: '0644'
+    content: |
+      [Unit]
+      Description=Dummy Java Service 3
+      After=network.target
+      
+      [Service]
+      Type=simple
+      User=ubuntu
+      WorkingDirectory=//opt
+      ExecStart=/usr/bin/java -jar /opt/dummy3.jar
+      Restart=always
+      RestartSec=5
+      StandardOutput=journal
+      StandardError=journal
+      
+      [Install]
+      WantedBy=multi-user.target
+
+# Enable dummy services
+runcmd:
+  - systemctl daemon-reload
+  - systemctl enable dummy1.service dummy2.service dummy3.service
+  - systemctl start dummy1.service dummy2.service dummy3.service
+  {PROFILE_RUNCMD}
+
+# Grow root partition to full disk
+growpart:
+  mode: auto
+  devices: ['/']
+  ignore_growroot_disabled: false
+
+# Disable cloud-init network config (we provide our own via network-config)
+network:
+  config: disabled

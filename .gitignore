@@ -4,6 +4,12 @@
 /s9s-core/bin/
 /s9s-agent/bin/
 /s9s-desktop/bin/
+/s9s-desktop/s9s-desktop
+
+# test-suit runtime artifacts (VM disks, cloud-init ISOs, base image, generated config with key)
+/test-suit/base-img/
+/test-suit/testing-vms/
+/test-suit/hosts.toml
 
 # Real key material — never commit (keygen output lands here)
 controller.toml

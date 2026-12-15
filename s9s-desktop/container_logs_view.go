@@ -242,7 +242,7 @@ func (v *containerLogsView) addEntry(resp *types.ContainerLogsResponse) {
 			&widget.TextSegment{
 				Text: msg + "\n",
 				Style: widget.RichTextStyle{
-					SizeName: theme.SizeNameCaptionText,
+					SizeName:  theme.SizeNameCaptionText,
 					TextStyle: fyne.TextStyle{Monospace: true},
 					ColorName: color,
 				},

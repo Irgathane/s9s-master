@@ -1,0 +1,4 @@
+#cloud-config
+# Meta data for s9s test VMs
+instance-id: s9s-test-{VMNAME}
+local-hostname: s9s-test-{VMNAME}

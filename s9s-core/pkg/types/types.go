@@ -382,22 +382,22 @@ type ControlContainerResponse struct {
 // ============================================================
 
 type HostInfo struct {
-	Host                HostRef
-	Hostname            string
-	OS                  string
-	Kernel              string
-	Arch                string
-	UptimeSeconds       int64
-	AgentConnected      bool
-	AgentVersion        string
+	Host           HostRef
+	Hostname       string
+	OS             string
+	Kernel         string
+	Arch           string
+	UptimeSeconds  int64
+	AgentConnected bool
+	AgentVersion   string
 	// Host resource stats (whole numbers)
-	CPUPercent          int64 // total CPU usage % (0-100)
-	MemoryPercent       int64 // total RAM usage % (0-100)
-	DiskTotalBytes      int64 // total disk space for /
-	DiskUsedBytes       int64 // used disk space for /
-	DiskFreeBytes       int64 // free disk space for /
-	NetRxBytesPerSec    int64 // network RX bytes/sec
-	NetTxBytesPerSec    int64 // network TX bytes/sec
+	CPUPercent       int64 // total CPU usage % (0-100)
+	MemoryPercent    int64 // total RAM usage % (0-100)
+	DiskTotalBytes   int64 // total disk space for /
+	DiskUsedBytes    int64 // used disk space for /
+	DiskFreeBytes    int64 // free disk space for /
+	NetRxBytesPerSec int64 // network RX bytes/sec
+	NetTxBytesPerSec int64 // network TX bytes/sec
 }
 
 type HealthCheckRequest struct {

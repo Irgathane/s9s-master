@@ -15,23 +15,23 @@ import (
 )
 
 const (
-	conColName     = 0
-	conColImage    = 1
-	conColState    = 2
-	conColStatus   = 3
-	conColPorts    = 4
-	conColCreated  = 5
+	conColName    = 0
+	conColImage   = 1
+	conColState   = 2
+	conColStatus  = 3
+	conColPorts   = 4
+	conColCreated = 5
 )
 
 var containerColumns = []string{"Name", "Image", "State", "Status", "Ports", "Created"}
 var containerColumnWidths = []float32{180, 160, 90, 100, 180, 120}
 
 type containersView struct {
-	win                fyne.Window
-	hostName           string
-	svc                *ContainersService
-	hostRef            types.HostRef
-	onContainerSelect  func(types.Container) // callback when a row is selected
+	win               fyne.Window
+	hostName          string
+	svc               *ContainersService
+	hostRef           types.HostRef
+	onContainerSelect func(types.Container) // callback when a row is selected
 
 	table       *widget.Table
 	filterEntry *widget.Entry
