@@ -221,7 +221,7 @@ func main() {
 				}
 				if containersView == nil {
 					containersView = newContainersView(w, selectedHost, containersSvc, hostRef, func(c types.Container) {
-						containerLogsView = newContainerLogsView(w, containersSvc, hostRef, c.ID, func() {
+						containerLogsView = newContainerLogsView(w, containersSvc, hostRef, c.Name, func() {
 							containerLogsView = nil
 							rebuildRight()
 						})

@@ -3,6 +3,9 @@ package main
 import (
 	"context"
 	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -22,11 +25,13 @@ type containerLogsView struct {
 	containerName string
 	onBack        func()
 
-	logContent  *widget.RichText
-	followBtn   *widget.Button
-	pauseBtn    *widget.Button
-	exportBtn   *widget.Button
-	statusLabel *widget.Label
+	logContent    *widget.RichText
+	followBtn     *widget.Button
+	pauseBtn      *widget.Button
+	exportBtn     *widget.Button
+	openDirBtn    *widget.Button
+	statusLabel   *widget.Label
+	lastExportDir string
 
 	stream    types.DockerLogStream
 	cancel    context.CancelFunc
@@ -64,11 +69,14 @@ func (v *containerLogsView) content() fyne.CanvasObject {
 	v.exportBtn = widget.NewButton("Export…", func() { v.exportLogs() })
 	v.exportBtn.Importance = widget.LowImportance
 
+	v.openDirBtn = widget.NewButton("Open Directory", func() { v.openExportDir() })
+	v.openDirBtn.Importance = widget.LowImportance
+
 	v.statusLabel = widget.NewLabel("connecting…")
 	v.statusLabel.Alignment = fyne.TextAlignTrailing
 
 	controls := container.NewBorder(nil, nil, nil, nil,
-		container.NewHBox(v.followBtn, v.pauseBtn, widget.NewSeparator(), v.exportBtn, v.statusLabel))
+		container.NewHBox(v.followBtn, v.pauseBtn, widget.NewSeparator(), v.exportBtn, v.openDirBtn, v.statusLabel))
 
 	backBtn := widget.NewButton("← Back", func() {
 		v.stopStream()
@@ -108,7 +116,7 @@ func (v *containerLogsView) toggleFollow() {
 	v.pauseBtn.SetText("Pause")
 	v.mu.Unlock()
 
-	v.statusLabel.SetText("connecting…")
+	v.statusLabel.SetText("connecting… (newest at top)")
 	go v.runStream()
 }
 
@@ -124,7 +132,7 @@ func (v *containerLogsView) togglePause() {
 		v.statusLabel.SetText("paused")
 	} else {
 		v.pauseBtn.SetText("Pause")
-		v.statusLabel.SetText("following…")
+		v.statusLabel.SetText("streaming… (newest at top)")
 	}
 	v.mu.Unlock()
 }
@@ -170,7 +178,7 @@ func (v *containerLogsView) runStream() {
 	v.mu.Unlock()
 
 	fyne.Do(func() {
-		v.statusLabel.SetText("following…")
+		v.statusLabel.SetText("streaming… (newest at top)")
 	})
 
 	for {
@@ -218,7 +226,7 @@ func (v *containerLogsView) addEntry(resp *types.ContainerLogsResponse) {
 	e := resp.Entry
 	v.mu.Lock()
 	v.entries = append(v.entries, resp)
-	// keep last 5000 entries to bound memory
+	// keep last 5000 entries to bound memory (entries stay chronological for export)
 	if len(v.entries) > 5000 {
 		v.entries = v.entries[len(v.entries)-5000:]
 	}
@@ -238,24 +246,24 @@ func (v *containerLogsView) addEntry(resp *types.ContainerLogsResponse) {
 	}
 
 	fyne.Do(func() {
-		v.logContent.Segments = append(v.logContent.Segments,
-			&widget.TextSegment{
-				Text: msg + "\n",
-				Style: widget.RichTextStyle{
-					SizeName:  theme.SizeNameCaptionText,
-					TextStyle: fyne.TextStyle{Monospace: true},
-					ColorName: color,
-				},
+		// Prepend new segment so newest logs appear at the top.
+		// This avoids needing auto-scroll: new entries appear where the user is looking.
+		newSeg := widget.RichTextSegment(&widget.TextSegment{
+			Text: msg + "\n",
+			Style: widget.RichTextStyle{
+				SizeName:  theme.SizeNameCaptionText,
+				TextStyle: fyne.TextStyle{Monospace: true},
+				ColorName: color,
 			},
-		)
-		v.logContent.Refresh()
-		// auto-scroll when following and not paused
-		v.mu.Lock()
-		following := v.following && !v.paused
-		v.mu.Unlock()
-		if following {
-			// RichText doesn't expose ScrollToBottom; container.Scroll handles latest
+		})
+		v.logContent.Segments = append([]widget.RichTextSegment{newSeg}, v.logContent.Segments...)
+
+		// Trim from the end (oldest entries in reverse order) to bound memory
+		if len(v.logContent.Segments) > 5000 {
+			v.logContent.Segments = v.logContent.Segments[:5000]
 		}
+
+		v.logContent.Refresh()
 	})
 }
 
@@ -270,28 +278,84 @@ func (v *containerLogsView) exportLogs() {
 		return
 	}
 
-	dialog.ShowFileSave(func(writer fyne.URIWriteCloser, err error) {
-		if err != nil {
-			dialog.ShowError(err, v.win)
-			return
-		}
-		if writer == nil {
-			return
-		}
-		defer writer.Close()
+	// Generate filename: containerName-timestamp.log
+	timestamp := time.Now().Format("20060102-150405")
+	filename := fmt.Sprintf("%s-%s.log", v.containerName, timestamp)
 
-		for _, resp := range entries {
-			if resp.Entry != nil {
-				e := resp.Entry
-				stream := "OUT"
-				if e.IsStderr {
-					stream = "ERR"
-				}
-				ts := e.Timestamp.Format("2006-01-02 15:04:05")
-				line := fmt.Sprintf("%s [%s] %s\n", ts, stream, e.Message)
-				writer.Write([]byte(line))
+	// Save to ~/logs/ directory
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		dialog.ShowError(fmt.Errorf("cannot determine home directory: %w", err), v.win)
+		return
+	}
+
+	logsDir := filepath.Join(homeDir, "logs")
+	if err := os.MkdirAll(logsDir, 0755); err != nil {
+		dialog.ShowError(fmt.Errorf("cannot create logs directory: %w", err), v.win)
+		return
+	}
+
+	filePath := filepath.Join(logsDir, filename)
+	file, err := os.Create(filePath)
+	if err != nil {
+		dialog.ShowError(fmt.Errorf("cannot create file: %w", err), v.win)
+		return
+	}
+	defer file.Close()
+
+	for _, resp := range entries {
+		if resp.Entry != nil {
+			e := resp.Entry
+			stream := "OUT"
+			if e.IsStderr {
+				stream = "ERR"
 			}
+			ts := e.Timestamp.Format("2006-01-02 15:04:05")
+			line := fmt.Sprintf("%s [%s] %s\n", ts, stream, e.Message)
+			file.Write([]byte(line))
 		}
-		dialog.ShowInformation("Export", "Logs exported successfully", v.win)
-	}, v.win)
+	}
+
+	// Track export directory and enable the button
+	v.lastExportDir = logsDir
+	v.openDirBtn.Enable()
+
+	// Show success dialog with "Open Directory" button
+	dialog.ShowCustom("Export", "OK", v.makeExportSuccessDialog(filePath), v.win)
+}
+
+func (v *containerLogsView) makeExportSuccessDialog(filePath string) fyne.CanvasObject {
+	label := widget.NewLabel(fmt.Sprintf("Logs exported to:\n%s", filePath))
+	label.Wrapping = fyne.TextWrapWord
+
+	openBtn := widget.NewButton("Open Directory", func() {
+		v.openExportDir()
+	})
+	openBtn.Importance = widget.MediumImportance
+
+	return container.NewVBox(label, openBtn)
+}
+
+func (v *containerLogsView) openExportDir() {
+	dir := v.lastExportDir
+	if dir == "" {
+		// Default to ~/logs/ if no export has happened yet
+		homeDir, err := os.UserHomeDir()
+		if err != nil {
+			dialog.ShowError(fmt.Errorf("cannot determine home directory: %w", err), v.win)
+			return
+		}
+		dir = filepath.Join(homeDir, "logs")
+		// Create the directory if it doesn't exist
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			dialog.ShowError(fmt.Errorf("cannot create logs directory: %w", err), v.win)
+			return
+		}
+	}
+
+	// Use xdg-open on Linux to open the directory in file manager
+	cmd := exec.Command("xdg-open", dir)
+	if err := cmd.Start(); err != nil {
+		dialog.ShowError(fmt.Errorf("cannot open directory: %w", err), v.win)
+	}
 }
