@@ -10,6 +10,7 @@
       register: controller_key_stat
       delegate_to: localhost
       run_once: true
+      become: false
 
     - name: Create key directory
       file:
@@ -18,15 +19,17 @@
         mode: '0700'
       delegate_to: localhost
       run_once: true
+      become: false
       when: not controller_key_stat.stat.exists
 
     - name: Generate Ed25519 keypair using s9s-keygen
       command: >
-        {{ playbook_dir }}/../s9s-core/bin/s9s-keygen generate
+        {{ playbook_dir }}/s9s-core/bin/s9s-keygen generate
         --name controller
         --format text
       delegate_to: localhost
       run_once: true
+      become: false
       when: not controller_key_stat.stat.exists
       register: keygen_result
 
@@ -42,6 +45,7 @@
         dest: "{{ s9s_agent_controller_key_dir }}/s9s-controller.key"
         mode: '0600'
       delegate_to: localhost
+      become: false
       when: not controller_key_stat.stat.exists
 
     - name: Write public key to file
@@ -50,6 +54,7 @@
         dest: "{{ s9s_agent_controller_key_dir }}/s9s-controller.pub"
         mode: '0644'
       delegate_to: localhost
+      become: false
       when: not controller_key_stat.stat.exists
 
     - name: Set authorized keys fact
@@ -57,12 +62,21 @@
         s9s_agent_authorized_keys: "{{ [controller_public_key_b64] }}"
       when: not controller_key_stat.stat.exists
 
-- name: Read controller public key
-  slurp:
-    src: "{{ s9s_agent_controller_key_dir }}/s9s-controller.pub"
-  delegate_to: localhost
-  run_once: true
-  register: controller_pub_key_file
+- name: Read controller keys if they already exist
+  when: controller_key_stat.stat.exists
+  block:
+    - name: Read controller public key file
+      slurp:
+        src: "{{ s9s_agent_controller_key_dir }}/s9s-controller.pub"
+      delegate_to: localhost
+      run_once: true
+      become: false
+      register: controller_pub_key_file
+
+    - name: Set facts from existing keys
+      set_fact:
+        controller_public_key_b64: "{{ controller_pub_key_file.content | b64decode | trim }}"
+        s9s_agent_authorized_keys: "{{ [controller_pub_key_file.content | b64decode | trim] }}"
 
 - name: Create service group
   group:

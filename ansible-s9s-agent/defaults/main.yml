@@ -2,7 +2,7 @@
 # s9s-agent Ansible role defaults
 
 # Agent binary path (local path for Phase 1, GitHub release URL for Phase 2)
-s9s_agent_binary_local_path: "{{ playbook_dir }}/../s9s-agent/s9s-agent"
+s9s_agent_binary_local_path: "{{ playbook_dir }}/s9s-agent/s9s-agent"
 
 # Installation path on target
 s9s_agent_install_path: /usr/local/bin/s9s-agent

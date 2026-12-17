@@ -12,12 +12,9 @@ ExecStart={{ s9s_agent_install_path }} --config /etc/s9s/agent.toml
 Restart=on-failure
 RestartSec=5s
 
-# Security hardening
+# Security hardening (moderate - can be tightened later)
 NoNewPrivileges=yes
 PrivateTmp=yes
-ProtectSystem=strict
-ProtectHome=yes
-ReadWritePaths=/var/log/s9s
 
 # Resource limits (optional, can be customized)
 # LimitNOFILE=65536
