@@ -25,8 +25,10 @@ EOF
 for vm_dir in "${ROOT_DIR}/testing-vms"/*/; do
     if [[ -d "${vm_dir}" ]]; then
         vm_name=$(basename "${vm_dir}")
+        [[ -f "${vm_dir}/${vm_name}.qcow2" ]] || continue
         # Get IP from network config
-        ip=$(grep -oP 'addresses:\s*-\s*\K[\d.]+' "${vm_dir}/cloud-init/network-config" 2>/dev/null || echo "")
+        # -z: addresses: and the - IP line are separate lines
+        ip=$(grep -zoP 'addresses:\s*-\s*\K[\d.]+' "${vm_dir}/cloud-init/network-config" 2>/dev/null | tr -d '\0' || echo "")
         if [[ -n "${ip}" ]]; then
             cat <<EOF
 [[hosts]]

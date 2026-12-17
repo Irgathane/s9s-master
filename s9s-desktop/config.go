@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/BurntSushi/toml"
 	"github.com/eneso/s9s-core/pkg/auth"
@@ -76,6 +77,11 @@ func tokenFromKey(priv string) (*auth.Token, error) {
 
 // Target is the gRPC address for a host, applying the default port.
 func (c *Config) Target(h HostConfig) string {
+	// An address may already carry a port (gen-hosts-toml writes ip:5999);
+	// appending again would produce ip:5999:5999 and every host reads "down".
+	if strings.Contains(h.Address, ":") {
+		return h.Address
+	}
 	port := h.AgentPort
 	if port == 0 {
 		port = c.DefaultAgentPort

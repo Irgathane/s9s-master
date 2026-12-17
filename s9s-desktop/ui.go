@@ -75,6 +75,8 @@ func (v *hostsView) content() fyne.CanvasObject {
 	body := container.NewBorder(bar, nil, nil, nil, v.table)
 
 	v.showConfigProblem()
+	// Hosts must be visible at startup, not only after a manual Refresh.
+	v.refresh()
 	return container.NewBorder(nil, v.banner, nil, nil, body)
 }
 

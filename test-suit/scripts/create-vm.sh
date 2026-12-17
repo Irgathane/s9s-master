@@ -36,6 +36,12 @@ VM_DISK="${VM_DIR}/${VM_NAME}.qcow2"
 CLOUD_INIT_DIR="${VM_DIR}/cloud-init"
 CI_ISO="${VM_DIR}/cloud-init.iso"
 
+# Idempotent: re-running vms-create/vms-up must not touch a live VM's disk.
+if virsh dominfo "${VM_NAME}" &>/dev/null && [[ -f "${VM_DISK}" ]]; then
+    echo "VM ${VM_NAME} already defined — skipping creation"
+    exit 0
+fi
+
 mkdir -p "${VM_DIR}" "${CLOUD_INIT_DIR}"
 
 # Check base image exists
@@ -65,10 +71,13 @@ DUMMY1_B64=$(base64 -w0 "${JAR_DIR}/dummy1.jar")
 DUMMY2_B64=$(base64 -w0 "${JAR_DIR}/dummy2.jar")
 DUMMY3_B64=$(base64 -w0 "${JAR_DIR}/dummy3.jar")
 
-# Profile-specific content
+# Profile-specific content. Docker CE is not in Ubuntu repos: the repo is set
+# up in runcmd (packages: runs before any apt source exists). The two busybox
+# spam containers give the desktop live log streams to follow.
 if [[ "${PROFILE}" == "docker-java" ]]; then
-    PROFILE_PACKAGES="  - docker-ce\n  - docker-ce-cli\n  - containerd.io\n  - docker-buildx-plugin\n  - docker-compose-plugin"
-    PROFILE_RUNCMD="  - usermod -aG docker ubuntu"
+    PROFILE_PACKAGES=""
+    # No leading indent (template supplies it); & escaped for sed replacement.
+    PROFILE_RUNCMD="- install -m 0755 -d /etc/apt/keyrings\n  - curl -fsSL https://download.docker.com/linux/ubuntu/gpg -o /etc/apt/keyrings/docker.asc\n  - chmod a+r /etc/apt/keyrings/docker.asc\n  - echo 'deb [arch=amd64 signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/ubuntu noble stable' > /etc/apt/sources.list.d/docker.list\n  - apt-get update\n  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin\n  - usermod -aG docker ubuntu\n  - docker run -d --name spam1 --restart always busybox sh -c 'i=0; while true; do i=\$((i+1)); echo \"spam1 tick \$i\"; sleep 1; done'\n  - docker run -d --name spam2 --restart always busybox sh -c 'i=0; while true; do i=\$((i+1)); echo \"spam2 warn \$i\" >\&2; sleep 2; done'"
 else
     PROFILE_PACKAGES=""
     PROFILE_RUNCMD=""
