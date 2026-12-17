@@ -1,7 +1,7 @@
 # Status
 
-**Last updated:** 2026-12-15
-**Milestone in progress:** none — M10–M13 committed; **M13.1 delivered 2026-12-15, awaiting approval**. **v1 TUI is complete.**
+**Last updated:** 2026-12-17
+**Milestone in progress:** M14 (ansible-s9s-agent) — M13.1 approved 2026-12-17. **v1 TUI is complete.**
 **Spec:** [`prompt.md`](prompt.md) (v1) · **How we work:** [`../contributing.md`](../contributing.md)
 
 This is the only progress tracker for the whole project (TUI, core, and the
@@ -31,7 +31,7 @@ the state, and record *evidence*, not intentions.
 | Milestone 11 — desktop skeleton | **Committed 2026-12-12** (Wails v3.1.0 delivered, re-delivered on Fyne v2.8.4, committed) |
 | Milestone 12 — desktop systemd views | **Committed 2026-12-14** (unit list/filter/colors, unit file view, live logs with follow/pause/priority colors/export, read-only) |
 | Milestone 13 — desktop container views | **Committed 2026-12-14** (host sidebar + stats bar, systemd/Docker tabs, container list with filter/colors, live container logs follow/pause/export, read-only) |
-| Milestone 13.1 — test-suit (VM infra) | **Delivered 2026-12-15**, awaiting approval (VMs up, agents deployed, desktop verified against them) |
+| Milestone 13.1 — test-suit (VM infra) | **Approved 2026-12-17** (VMs up, agents deployed, desktop verified against them; owner approved after click-test fixes + log view improvements) |
 
 ### Environment — current machine (verified 2026-12-09 by running the commands)
 
@@ -84,16 +84,9 @@ build (`GOTOOLCHAIN=auto`, the default). No global install required.
 
 ## Next step
 
-**Milestone 13.1 awaits the owner's OK.** Delivered 2026-12-15: both VMs up
-and provisioned, agents installed as systemd services, desktop verified
-against them (screenshot: 2 hosts · 2 healthy; signed-RPC check: dummy units,
-spam containers, live systemd + container logs). Script fixes and docs are
-**not committed yet**. Test VMs left running (`make vms-down` /
-`make vms-destroy` in test-suit to stop/remove).
-
-After OK: **Milestone 14 — ansible-s9s-agent** (Ansible role to deploy
-agent + keys on targets, replacing M13.1's manual install; controller
-`hosts.toml` managed by Ansible).
+**Milestone 14 — ansible-s9s-agent.** Ansible role to deploy agent + keys on
+targets, replacing M13.1's manual install; controller `hosts.toml` managed by
+Ansible.
 
 The v1 out-of-scope list (CPU/memory metrics, start/stop/restart actions, mouse
 support, config files, remote hosts, non-systemd platforms) applies to the
@@ -466,6 +459,7 @@ All six spec traps are covered by tests (2026-11-24):
 
 | Date | Change |
 | --- | --- |
+| 2026-12-17 | **M13.1 approved; desktop fixes + log view improvements.** Sidebar blank-pane bug fixed (real-widget `fixedWidth` replacing bare CanvasObject wrapper); units view simplified (Name/Status/Description columns, `.service`/`.socket`/`.timer`-only filter, native sticky headers); tab/host-switch crash fixed (nil-ticker race); slog logging added; newest-at-top log streaming for both systemd and Docker logs; auto-named export to `~/logs/` with "Open Directory" button; container logs now use container name (not ID). All committed (`b996a7f`→`e0263ac`) and pushed. M13.1 approved by owner. |
 | 2026-12-17 | **Sidebar overlap fix (branch `fix/sidebar-fixed-width`):** HSplit replaced with Border + constant 360px sidebar (`fixedWidth`, no drag divider); hosts table slimmed to Host/Status/Info so it fits the pane; units Description column 400→320 so the units table fits the right pane. An earlier HSplit-pinning attempt (fraction-based MinSize) caused a runaway window resize and was fully reverted. Awaiting owner screenshot verification. |
 | 2026-12-15 | **M13.1 review fixes:** embedded-port Target bug ("down" hosts), initial refresh at startup, Esc back-navigation, host-switch closes stale logs, persistent left hosts sidebar (owner request), test-suit `make desktop` path fix. Screenshot-verified: sidebar shows 2 healthy VMs at startup with live stats/units on the right. Gates green 4 modules. |
 | 2026-12-15 | **Milestone 13.1 delivered: test-suit VM infra live.** Fixed 6 script bugs (jars dir in loops, non-idempotent create, docker-ce repo, missing spam containers, sed &/indent, grep -z IPs); base image downloaded, JARs built in Podman JDK container, libvirt net s9s-test + 2 VMs created/provisioned; agents installed as systemd services (config ownership fix); desktop + signed-RPC verified against real remote systemd/Docker workloads; .gitignore covers JAR/class artifacts. Not committed yet. |
