@@ -50,8 +50,8 @@ func TestHostsViewRendersHealthyRow(t *testing.T) {
 	if got := segmentText(v.hostSegments(v.rows[0], colStatus)); got != "healthy" {
 		t.Errorf("status cell = %q, want healthy", got)
 	}
-	if got := segmentText(v.hostSegments(v.rows[0], colHostname)); got != "vm-web" {
-		t.Errorf("hostname cell = %q", got)
+	if got := segmentText(v.hostSegments(v.rows[0], colInfo)); got != "vm-web" {
+		t.Errorf("info cell = %q", got)
 	}
 	if !strings.Contains(v.summary.Text, "1 healthy") {
 		t.Errorf("summary = %q", v.summary.Text)
@@ -68,9 +68,10 @@ func TestHostsViewRendersHealthyRow(t *testing.T) {
 	}
 
 	// Selecting a row invokes the host-select callback with the row's name.
+	// Native sticky header: data rows start at index 0.
 	selected := ""
 	v.onHostSelect = func(name string) { selected = name }
-	v.table.Select(widget.TableCellID{Row: 1, Col: 0})
+	v.table.Select(widget.TableCellID{Row: 0, Col: 0})
 	if selected != "vm-web" {
 		t.Errorf("onHostSelect got %q, want vm-web", selected)
 	}
@@ -95,8 +96,8 @@ func TestHostsViewDownRowShowsError(t *testing.T) {
 	if got := segmentText(v.hostSegments(v.rows[0], colStatus)); got != "down" {
 		t.Errorf("status cell = %q, want down", got)
 	}
-	if got := segmentText(v.hostSegments(v.rows[0], colHostname)); !strings.Contains(got, "Unauthenticated") {
-		t.Errorf("hostname cell should carry the error, got %q", got)
+	if got := segmentText(v.hostSegments(v.rows[0], colInfo)); !strings.Contains(got, "Unauthenticated") {
+		t.Errorf("info cell should carry the error, got %q", got)
 	}
 	if !strings.Contains(v.summary.Text, "1 down") {
 		t.Errorf("summary = %q", v.summary.Text)
@@ -117,5 +118,25 @@ func TestHostsViewConfigBanner(t *testing.T) {
 	}
 	if rows := v.svc.ListHosts(); rows != nil {
 		t.Errorf("no config must yield no rows, got %+v", rows)
+	}
+}
+
+// The sidebar pane is a constant 360px; the hosts table must fit inside it
+// or its cells paint over the right pane (owner click-test, 2026-12-17).
+func TestSidebarTableFitsFixedPane(t *testing.T) {
+	sum := float32(0)
+	for _, w := range hostColumnWidths {
+		sum += w
+	}
+	if sum > 355 {
+		t.Errorf("host column widths sum to %v, must fit the 360px sidebar", sum)
+	}
+}
+
+func TestFixedWidthMinSize(t *testing.T) {
+	test.NewApp()
+	fw := newFixedWidth(widget.NewLabel("x"), 360)
+	if got := fw.MinSize().Width; got != 360 {
+		t.Errorf("fixedWidth MinSize width = %v, want 360", got)
 	}
 }

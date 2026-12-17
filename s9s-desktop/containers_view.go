@@ -71,33 +71,45 @@ func (v *containersView) content() fyne.CanvasObject {
 
 	v.refreshBtn = widget.NewButton("Refresh", func() { v.refresh() })
 
+	// Native sticky header (ShowHeaderRow) instead of a hand-rolled data row 0:
+	// a scrolling table re-draws the inline row-0 copy at each scroll offset,
+	// duplicating the column titles. Length() returns only data rows.
 	v.table = widget.NewTable(
 		func() (int, int) {
 			v.mu.Lock()
 			n := len(v.filtered)
 			v.mu.Unlock()
-			return n + 1, len(containerColumns)
+			return n, len(containerColumns)
 		},
 		func() fyne.CanvasObject { return widget.NewRichText() },
 		func(id widget.TableCellID, obj fyne.CanvasObject) {
 			cell := obj.(*widget.RichText)
 			cell.Scroll = fyne.ScrollNone
-			if id.Row == 0 {
-				cell.Segments = headerSegments(containerColumns[id.Col])
-				return
-			}
 			v.mu.Lock()
-			c := v.filtered[id.Row-1]
+			c := v.filtered[id.Row]
 			v.mu.Unlock()
 			cell.Segments = v.containerSegments(c, id.Col)
+			cell.Refresh() // pooled template reuse: clear RichText layout cache
 		},
 	)
+	v.table.ShowHeaderRow = true
+	v.table.ShowHeaderColumn = false
+	v.table.CreateHeader = func() fyne.CanvasObject {
+		l := widget.NewLabel("")
+		l.TextStyle = fyne.TextStyle{Bold: true}
+		return l
+	}
+	v.table.UpdateHeader = func(id widget.TableCellID, obj fyne.CanvasObject) {
+		if id.Row < 0 && id.Col >= 0 && id.Col < len(containerColumns) {
+			obj.(*widget.Label).SetText(containerColumns[id.Col])
+		}
+	}
 	v.table.OnSelected = func(id widget.TableCellID) {
-		if id.Row == 0 {
+		if id.Row < 0 {
 			return
 		}
 		v.mu.Lock()
-		c := v.filtered[id.Row-1]
+		c := v.filtered[id.Row]
 		v.mu.Unlock()
 		if v.onContainerSelect != nil {
 			v.onContainerSelect(c)

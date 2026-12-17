@@ -10,11 +10,12 @@ CLI. (Wails v3.1.0 was used for M11 first; the owner switched to Fyne on
 
 Opens a window titled **s9s** and reads a hosts config (`hosts.toml`).
 
-- **Hosts view:** checks every host's agent **concurrently** (3s timeout each)
-  and shows host, healthy/down status (coloured), hostname, OS, uptime, agent
-  version. A dead host shows its error in the table — never a hang, never a
-  hidden row. A missing or broken config shows a yellow banner; the window
-  still opens. **Refresh** button (disabled while checking) and **F5** re-check.
+- **Hosts sidebar (fixed 360px wide, no drag divider):** checks every host's
+  agent **concurrently** (3s timeout each) and shows host, healthy/down status
+  (coloured) and info — hostname when healthy, the error text when down.
+  A dead host shows its error in the table — never a hang, never a hidden row.
+  A missing or broken config shows a yellow banner; the window still opens.
+  **Refresh** button (disabled while checking) and **F5** re-check.
 - **Host screen (M13):** sidebar + stats bar (CPU%, RAM%, disk, net — auto
   refresh 3s) and two tabs: **systemd** (unit list with filter/counts/state
   colours → unit file or live logs) and **Docker** (container list → live

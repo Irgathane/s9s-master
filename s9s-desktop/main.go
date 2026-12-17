@@ -30,6 +30,11 @@ func main() {
 	configPath := flag.String("config", DefaultConfigPath(), "hosts.toml path")
 	flag.Parse()
 
+	logger, _ := setupLogging()
+	logStartup(logger, *configPath)
+	// Catch panics in the main goroutine so the stack trace lands in the log.
+	defer logPanic("main")
+
 	a := app.New()
 	w := a.NewWindow("s9s")
 	w.Resize(fyne.NewSize(1200, 720))
@@ -72,13 +77,20 @@ func main() {
 		statsCancel = cancel
 		fetchAndUpdateStats(ctx)
 
-		statsTicker = time.NewTicker(3 * time.Second)
+		// Capture the ticker in a local so the goroutine reads a stable value.
+		// stopStatsRefresh reassigns the shared statsTicker to nil on switch;
+		// without this snapshot the running goroutine would deref a nil ticker
+		// and crash (owner-observed crash on tab/host switch, 2026-12-17).
+		ticker := time.NewTicker(3 * time.Second)
+		statsTicker = ticker
+		logEvent(logger, "stats refresh started", "host", selectedHost)
 		go func() {
+			defer logEvent(logger, "stats ticker goroutine exited", "host", selectedHost)
 			for {
 				select {
 				case <-ctx.Done():
 					return
-				case <-statsTicker.C:
+				case <-ticker.C:
 					fetchAndUpdateStats(ctx)
 				}
 			}
@@ -96,6 +108,7 @@ func main() {
 			statsCancel = nil
 		}
 		statsMu.Unlock()
+		logEvent(logger, "stats refresh stopped", "host", selectedHost)
 	}
 
 	fetchAndUpdateStats = func(ctx context.Context) {
@@ -104,10 +117,12 @@ func main() {
 		}
 		client, err := hostsSvc.ClientForHost(selectedHost)
 		if err != nil || client == nil {
+			logEvent(logger, "stats fetch: no client", "host", selectedHost, "err", err)
 			return
 		}
 		resp, err := client.HealthCheck(ctx, &types.HealthCheckRequest{})
 		if err != nil || resp.Info.Hostname == "" {
+			logEvent(logger, "stats fetch: healthcheck failed", "host", selectedHost, "err", err)
 			return
 		}
 		info := resp.Info
@@ -153,6 +168,7 @@ func main() {
 	}
 
 	hostsView.onHostSelect = func(name string) {
+		logEvent(logger, "host selected", "host", name, "previous", selectedHost)
 		if selectedHost != name {
 			// Logs and filters from the previous host must not survive a switch.
 			closeLogs()
@@ -164,6 +180,8 @@ func main() {
 	}
 
 	rebuildRight = func() {
+		logEvent(logger, "rebuildRight begin", "host", selectedHost,
+			"logs", logsView != nil, "containerLogs", containerLogsView != nil)
 		stopStatsRefresh()
 
 		var obj fyne.CanvasObject
@@ -174,6 +192,7 @@ func main() {
 		default:
 			client, err := hostsSvc.ClientForHost(selectedHost)
 			if err != nil || client == nil {
+				logError(logger, "rebuildRight: client unavailable", err, "host", selectedHost)
 				statsLabel.SetText(selectedHost + " — unreachable")
 				obj = widget.NewLabel("Cannot reach " + selectedHost + ". Check the host row on the left for the error.")
 				break
@@ -219,6 +238,7 @@ func main() {
 		}
 		rightBox.Objects = []fyne.CanvasObject{obj}
 		rightBox.Refresh()
+		logEvent(logger, "rebuildRight end", "host", selectedHost)
 	}
 
 	// One key handler for the whole window: Esc backs out one level
@@ -254,9 +274,12 @@ func main() {
 		}
 	})
 
-	split := container.NewHSplit(hostsView.content(), container.NewBorder(statsLabel, nil, nil, nil, rightBox))
-	split.SetOffset(0.3)
-	w.SetContent(split)
+	// Fixed 360px sidebar: Border with a constant-width left slot replaces
+	// HSplit, so there is no drag divider and the hosts table cannot paint
+	// over the right pane (owner click-test, 2026-12-17).
+	sidebar := newFixedWidth(hostsView.content(), 360)
+	right := container.NewBorder(statsLabel, nil, nil, nil, rightBox)
+	w.SetContent(container.NewBorder(nil, nil, sidebar, nil, right))
 
 	rebuildRight()
 

@@ -103,7 +103,8 @@ func TestUnitsRowSelectInvokesCallback(t *testing.T) {
 	w.SetContent(v.content())
 	waitUnitsRefresh(t, v)
 
-	v.table.Select(widget.TableCellID{Row: 1, Col: 0})
+	// Native sticky header: data rows start at index 0 (no hand-rolled row-0 header).
+	v.table.Select(widget.TableCellID{Row: 0, Col: 0})
 	if got.Name != "cron.service" {
 		t.Errorf("onUnitSelect got %q, want cron.service", got.Name)
 	}
