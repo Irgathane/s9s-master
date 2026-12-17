@@ -81,6 +81,26 @@ address = "10.0.0.1"
 	}
 }
 
+// gen-hosts-toml writes addresses with the port embedded; appending the
+// default port again produced ip:5999:5999 and every host read "down".
+func TestTargetRespectsEmbeddedPort(t *testing.T) {
+	cfg := &Config{DefaultAgentPort: 5999}
+	cases := []struct {
+		host HostConfig
+		want string
+	}{
+		{HostConfig{Address: "172.197.29.10:5999"}, "172.197.29.10:5999"},
+		{HostConfig{Address: "172.197.29.10:6001", AgentPort: 5999}, "172.197.29.10:6001"},
+		{HostConfig{Address: "172.197.29.10"}, "172.197.29.10:5999"},
+		{HostConfig{Address: "172.197.29.10", AgentPort: 7001}, "172.197.29.10:7001"},
+	}
+	for _, c := range cases {
+		if got := cfg.Target(c.host); got != c.want {
+			t.Errorf("Target(%+v) = %q, want %q", c.host, got, c.want)
+		}
+	}
+}
+
 func TestLoadHostsConfigRejectsBad(t *testing.T) {
 	priv := testPrivateKey(t)
 	cases := map[string]string{

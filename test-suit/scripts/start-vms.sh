@@ -13,6 +13,7 @@ ROOT_DIR="${SCRIPT_DIR}/.."
 for vm_dir in "${ROOT_DIR}/testing-vms"/*/; do
     if [[ -d "${vm_dir}" ]]; then
         vm_name=$(basename "${vm_dir}")
+        [[ -f "${vm_dir}/${vm_name}.qcow2" ]] || continue
         if ! virsh domstate "${vm_name}" 2>/dev/null | grep -q running; then
             echo "Starting ${vm_name}..."
             virsh start "${vm_name}"
@@ -29,8 +30,10 @@ sleep 10
 for vm_dir in "${ROOT_DIR}/testing-vms"/*/; do
     if [[ -d "${vm_dir}" ]]; then
         vm_name=$(basename "${vm_dir}")
+        [[ -f "${vm_dir}/${vm_name}.qcow2" ]] || continue
         # Get IP from network config
-        ip=$(grep -oP 'addresses:\s*-\s*\K[\d.]+' "${vm_dir}/cloud-init/network-config" 2>/dev/null || echo "")
+        # -z: addresses: and the - IP line are separate lines
+        ip=$(grep -zoP 'addresses:\s*-\s*\K[\d.]+' "${vm_dir}/cloud-init/network-config" 2>/dev/null | tr -d '\0' || echo "")
         if [[ -n "${ip}" ]]; then
             echo -n "Waiting for ${vm_name} (${ip})... "
             for i in {1..30}; do

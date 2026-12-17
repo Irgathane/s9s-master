@@ -16,13 +16,6 @@ import (
 	"github.com/eneso/s9s-core/pkg/types"
 )
 
-type appState int
-
-const (
-	stateUnits appState = iota
-	stateContainers
-)
-
 type hostStats struct {
 	CPUPercent    int64
 	MemoryPercent int64
@@ -37,6 +30,11 @@ func main() {
 	configPath := flag.String("config", DefaultConfigPath(), "hosts.toml path")
 	flag.Parse()
 
+	logger, _ := setupLogging()
+	logStartup(logger, *configPath)
+	// Catch panics in the main goroutine so the stack trace lands in the log.
+	defer logPanic("main")
+
 	a := app.New()
 	w := a.NewWindow("s9s")
 	w.Resize(fyne.NewSize(1200, 720))
@@ -45,37 +43,24 @@ func main() {
 	unitsSvc := NewUnitsService(nil)
 	containersSvc := NewContainersService(nil)
 
-	// Shared state
-	var currentState appState = stateUnits
 	var selectedHost string
 	var currentHostStats hostStats
 
-	// Views
-	hostsView := newHostsView(w, hostsSvc)
-
+	// Views (right pane); nil when not open.
 	var unitsView *unitsView
 	var containersView *containersView
 	var logsView *logsView
 	var containerLogsView *containerLogsView
 
-	var rebuildContent func()
+	hostsView := newHostsView(w, hostsSvc)
 
-	hostsView.onHostSelect = func(name string) {
-		selectedHost = name
-		currentState = stateUnits
-		rebuildContent()
-	}
-
-	// Host stats label at top
 	statsLabel := widget.NewLabel("Select a host")
 	statsLabel.Alignment = fyne.TextAlignLeading
 	statsLabel.TextStyle = fyne.TextStyle{Monospace: true}
 
-	// Host stats refresh ticker
 	var statsTicker *time.Ticker
 	var statsCancel context.CancelFunc
 	var statsMu sync.Mutex
-
 	var fetchAndUpdateStats func(ctx context.Context)
 
 	startStatsRefresh := func() {
@@ -90,17 +75,22 @@ func main() {
 
 		ctx, cancel := context.WithCancel(context.Background())
 		statsCancel = cancel
-
-		// Initial fetch
 		fetchAndUpdateStats(ctx)
 
-		statsTicker = time.NewTicker(3 * time.Second)
+		// Capture the ticker in a local so the goroutine reads a stable value.
+		// stopStatsRefresh reassigns the shared statsTicker to nil on switch;
+		// without this snapshot the running goroutine would deref a nil ticker
+		// and crash (owner-observed crash on tab/host switch, 2026-12-17).
+		ticker := time.NewTicker(3 * time.Second)
+		statsTicker = ticker
+		logEvent(logger, "stats refresh started", "host", selectedHost)
 		go func() {
+			defer logEvent(logger, "stats ticker goroutine exited", "host", selectedHost)
 			for {
 				select {
 				case <-ctx.Done():
 					return
-				case <-statsTicker.C:
+				case <-ticker.C:
 					fetchAndUpdateStats(ctx)
 				}
 			}
@@ -118,6 +108,7 @@ func main() {
 			statsCancel = nil
 		}
 		statsMu.Unlock()
+		logEvent(logger, "stats refresh stopped", "host", selectedHost)
 	}
 
 	fetchAndUpdateStats = func(ctx context.Context) {
@@ -126,10 +117,12 @@ func main() {
 		}
 		client, err := hostsSvc.ClientForHost(selectedHost)
 		if err != nil || client == nil {
+			logEvent(logger, "stats fetch: no client", "host", selectedHost, "err", err)
 			return
 		}
 		resp, err := client.HealthCheck(ctx, &types.HealthCheckRequest{})
 		if err != nil || resp.Info.Hostname == "" {
+			logEvent(logger, "stats fetch: healthcheck failed", "host", selectedHost, "err", err)
 			return
 		}
 		info := resp.Info
@@ -158,149 +151,141 @@ func main() {
 		})
 	}
 
-	rebuildContent = func() {
-		stopStatsRefresh()
+	// rightBox holds whatever the right pane shows; the hosts sidebar on the
+	// left is built once and stays visible everywhere.
+	rightBox := container.NewStack()
+	var rebuildRight func()
 
-		if selectedHost == "" {
-			w.SetContent(container.NewBorder(
-				statsLabel,
-				nil, nil, nil,
-				hostsView.content(),
-			))
-			return
-		}
-
-		hostRef := hostsSvc.HostRef(selectedHost)
-		client, err := hostsSvc.ClientForHost(selectedHost)
-		if err != nil || client == nil {
-			// fallback to hosts view with error
-			w.SetContent(container.NewBorder(
-				statsLabel,
-				nil, nil, nil,
-				hostsView.content(),
-			))
-			return
-		}
-
-		unitsSvc.client = client
-		containersSvc.client = client
-
-		startStatsRefresh()
-
-		// If logs view is active, show it instead
-		if logsView != nil {
-			w.SetContent(container.NewBorder(
-				statsLabel,
-				nil, nil, nil,
-				logsView.content(),
-			))
-			logsView.start()
-			w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
-				if ev.Name == fyne.KeyF5 {
-					logsView = nil
-					rebuildContent()
-				}
-				if ev.Name == fyne.KeyEscape {
-					logsView.stopStream()
-					logsView = nil
-					rebuildContent()
-				}
-			})
-			return
-		}
-		if containerLogsView != nil {
-			w.SetContent(container.NewBorder(
-				statsLabel,
-				nil, nil, nil,
-				containerLogsView.content(),
-			))
-			containerLogsView.start()
-			w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
-				if ev.Name == fyne.KeyF5 {
-					containerLogsView = nil
-					rebuildContent()
-				}
-				if ev.Name == fyne.KeyEscape {
-					containerLogsView.stopStream()
-					containerLogsView = nil
-					rebuildContent()
-				}
-			})
-			return
-		}
-
-		// Build tab content based on current state
-		var unitsContent fyne.CanvasObject
-		var containersContent fyne.CanvasObject
-
-		if unitsView == nil {
-			unitsView = newUnitsView(w, selectedHost, unitsSvc, hostRef, func(u types.Unit) {
-				logsView = newLogsView(w, unitsSvc, hostRef, u.Name, func() {
-					logsView = nil
-					rebuildContent()
-				})
-				rebuildContent()
-			})
-		} else {
-			unitsView.svc = unitsSvc
-			unitsView.hostRef = hostRef
-			unitsView.refresh()
-		}
-		unitsContent = unitsView.content()
-
-		if containersView == nil {
-			containersView = newContainersView(w, selectedHost, containersSvc, hostRef, func(c types.Container) {
-				containerLogsView = newContainerLogsView(w, containersSvc, hostRef, c.ID, func() {
-					containerLogsView = nil
-					rebuildContent()
-				})
-				rebuildContent()
-			})
-		} else {
-			containersView.svc = containersSvc
-			containersView.hostRef = hostRef
-			containersView.refresh()
-		}
-		containersContent = containersView.content()
-
-		// Tab container for systemd/Docker
-		tabs := container.NewAppTabs(
-			container.NewTabItemWithIcon("systemd Logs", theme.InfoIcon(), unitsContent),
-			container.NewTabItemWithIcon("Docker Logs", theme.StorageIcon(), containersContent),
-		)
-		tabs.SetTabLocation(container.TabLocationTop)
-
-		w.SetContent(container.NewBorder(
-			statsLabel,
-			nil, nil, nil,
-			tabs,
-		))
-
-		w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
-			if ev.Name == fyne.KeyF5 {
-				if currentState == stateUnits && unitsView != nil {
-					unitsView.refresh()
-				} else if currentState == stateContainers && containersView != nil {
-					containersView.refresh()
-				}
-			}
-			if ev.Name == fyne.KeyEscape {
-				// Escape does nothing at top level
-			}
-		})
-	}
-
-	// Initial load
-	rebuildContent()
-
-	w.SetCloseIntercept(func() {
-		stopStatsRefresh()
+	closeLogs := func() {
 		if logsView != nil {
 			logsView.stopStream()
+			logsView = nil
 		}
 		if containerLogsView != nil {
 			containerLogsView.stopStream()
+			containerLogsView = nil
 		}
+	}
+
+	hostsView.onHostSelect = func(name string) {
+		logEvent(logger, "host selected", "host", name, "previous", selectedHost)
+		if selectedHost != name {
+			// Logs and filters from the previous host must not survive a switch.
+			closeLogs()
+			unitsView = nil
+			containersView = nil
+		}
+		selectedHost = name
+		rebuildRight()
+	}
+
+	rebuildRight = func() {
+		logEvent(logger, "rebuildRight begin", "host", selectedHost,
+			"logs", logsView != nil, "containerLogs", containerLogsView != nil)
+		stopStatsRefresh()
+
+		var obj fyne.CanvasObject
+		switch {
+		case selectedHost == "":
+			statsLabel.SetText("Select a host")
+			obj = widget.NewLabel("Select a host on the left to browse its units and containers.")
+		default:
+			client, err := hostsSvc.ClientForHost(selectedHost)
+			if err != nil || client == nil {
+				logError(logger, "rebuildRight: client unavailable", err, "host", selectedHost)
+				statsLabel.SetText(selectedHost + " — unreachable")
+				obj = widget.NewLabel("Cannot reach " + selectedHost + ". Check the host row on the left for the error.")
+				break
+			}
+			unitsSvc.client = client
+			containersSvc.client = client
+			startStatsRefresh()
+
+			hostRef := hostsSvc.HostRef(selectedHost)
+			switch {
+			case logsView != nil:
+				obj = logsView.content()
+				logsView.start()
+			case containerLogsView != nil:
+				obj = containerLogsView.content()
+				containerLogsView.start()
+			default:
+				if unitsView == nil {
+					unitsView = newUnitsView(w, selectedHost, unitsSvc, hostRef, func(u types.Unit) {
+						logsView = newLogsView(w, unitsSvc, hostRef, u.Name, func() {
+							logsView = nil
+							rebuildRight()
+						})
+						rebuildRight()
+					})
+				}
+				if containersView == nil {
+					containersView = newContainersView(w, selectedHost, containersSvc, hostRef, func(c types.Container) {
+						containerLogsView = newContainerLogsView(w, containersSvc, hostRef, c.ID, func() {
+							containerLogsView = nil
+							rebuildRight()
+						})
+						rebuildRight()
+					})
+				}
+				tabs := container.NewAppTabs(
+					container.NewTabItemWithIcon("systemd Logs", theme.InfoIcon(), unitsView.content()),
+					container.NewTabItemWithIcon("Docker Logs", theme.StorageIcon(), containersView.content()),
+				)
+				tabs.SetTabLocation(container.TabLocationTop)
+				obj = tabs
+			}
+		}
+		rightBox.Objects = []fyne.CanvasObject{obj}
+		rightBox.Refresh()
+		logEvent(logger, "rebuildRight end", "host", selectedHost)
+	}
+
+	// One key handler for the whole window: Esc backs out one level
+	// (logs -> tabs -> no host), F5 refreshes what is on screen.
+	w.Canvas().SetOnTypedKey(func(ev *fyne.KeyEvent) {
+		switch ev.Name {
+		case fyne.KeyEscape:
+			switch {
+			case logsView != nil || containerLogsView != nil:
+				closeLogs()
+				rebuildRight()
+			case selectedHost != "":
+				selectedHost = ""
+				rebuildRight()
+			}
+		case fyne.KeyF5:
+			hostsView.refresh()
+			switch {
+			case logsView != nil:
+				logsView.stopStream()
+				logsView.start()
+			case containerLogsView != nil:
+				containerLogsView.stopStream()
+				containerLogsView.start()
+			default:
+				if unitsView != nil {
+					unitsView.refresh()
+				}
+				if containersView != nil {
+					containersView.refresh()
+				}
+			}
+		}
+	})
+
+	// Fixed 360px sidebar: Border with a constant-width left slot replaces
+	// HSplit, so there is no drag divider and the hosts table cannot paint
+	// over the right pane (owner click-test, 2026-12-17).
+	sidebar := newFixedWidth(hostsView.content(), 360)
+	right := container.NewBorder(statsLabel, nil, nil, nil, rightBox)
+	w.SetContent(container.NewBorder(nil, nil, sidebar, nil, right))
+
+	rebuildRight()
+
+	w.SetCloseIntercept(func() {
+		stopStatsRefresh()
+		closeLogs()
 		w.Close()
 	})
 

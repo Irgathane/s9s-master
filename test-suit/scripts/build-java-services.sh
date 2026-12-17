@@ -14,11 +14,12 @@ JDK_IMAGE="docker.io/eclipse-temurin:21-jdk-jammy"
 
 build_one() {
     local svc="$1"
+    local class="${svc^}" # Dummy1.java / class Dummy1, jar named dummy1.jar
     if command -v javac >/dev/null 2>&1; then
-        (cd "${JAVA_DIR}/${svc}" && javac "${svc}.java" && jar cfe "${svc}.jar" "${svc}" "${svc}.class")
+        (cd "${JAVA_DIR}/${svc}" && javac "${class}.java" && jar cfe "${svc}.jar" "${class}" "${class}.class")
     else
         podman run --rm -v "${JAVA_DIR}/${svc}:/src:z" -w /src "${JDK_IMAGE}" \
-            sh -c "javac ${svc}.java && jar cfe ${svc}.jar ${svc} ${svc}.class"
+            sh -c "javac ${class}.java && jar cfe ${svc}.jar ${class} ${class}.class"
     fi
     cp "${JAVA_DIR}/${svc}/${svc}.jar" "${OUT_DIR}/"
 }

@@ -1,7 +1,7 @@
 # Status
 
-**Last updated:** 2026-12-12
-**Milestone in progress:** none — M10+M11+M12+M13 **committed 2026-12-14**. **v1 TUI is complete.**
+**Last updated:** 2026-12-15
+**Milestone in progress:** none — M10–M13 committed; **M13.1 delivered 2026-12-15, awaiting approval**. **v1 TUI is complete.**
 **Spec:** [`prompt.md`](prompt.md) (v1) · **How we work:** [`../contributing.md`](../contributing.md)
 
 This is the only progress tracker for the whole project (TUI, core, and the
@@ -31,7 +31,7 @@ the state, and record *evidence*, not intentions.
 | Milestone 11 — desktop skeleton | **Committed 2026-12-12** (Wails v3.1.0 delivered, re-delivered on Fyne v2.8.4, committed) |
 | Milestone 12 — desktop systemd views | **Committed 2026-12-14** (unit list/filter/colors, unit file view, live logs with follow/pause/priority colors/export, read-only) |
 | Milestone 13 — desktop container views | **Committed 2026-12-14** (host sidebar + stats bar, systemd/Docker tabs, container list with filter/colors, live container logs follow/pause/export, read-only) |
-| Milestone 13.1 — test-suit (VM infra) | **Planned** (libvirt VMs on 172.197.29.0/24, Ubuntu 24.04 cloud-img, cloud-init, java + docker-java profiles, make vms-up/down/destroy, gen-hosts-toml) |
+| Milestone 13.1 — test-suit (VM infra) | **Delivered 2026-12-15**, awaiting approval (VMs up, agents deployed, desktop verified against them) |
 
 ### Environment — current machine (verified 2026-12-09 by running the commands)
 
@@ -73,6 +73,9 @@ build (`GOTOOLCHAIN=auto`, the default). No global install required.
 | 4 | Unit file view: `systemctl cat` + `systemctl show` properties, scroll | Delivered 2026-11-24 | `go test ./...` green (`systemctl show` parsing incl. values with `=`, 6-200 column widths, 3-40 row heights, scroll clamps, stale results ignored); `tools/ptycheck.py` green: real properties and real file text on screen, `j`/`G`/`g` scroll, `esc` back, not-found unit explained, error body replaces the view | File is wrapped, not cut; missing unit file is data, not an error |
 | 5 | Live logs: stream, follow/scroll, priority colors, clean process shutdown | Delivered 2026-11-24 | `go test ./...` green (string+array MESSAGE, µs timestamps, null/garbage skipped, priority colours, 6000-line cap, follow/pause/resume, stale streams, double close); `tools/ptycheck.py` green against a fake journalctl (all four priority colours on screen, byte-array line shows "hi", stream end banner, `r` restarts, 6000-line burst keeps the newest and drops the oldest, resize) **and** against the real journal; process dies on `esc`, on `q`, and on SIGKILL; no zombies | 113 screen checks; real data on this box is priority 6 strings |
 | 6 | Polish: consistent footers, all error states, README key list, `gofmt`/`go vet` clean | Delivered 2026-11-25 | `README.md` written and checked against the real footers; temporary `WxH` readout removed and a test asserts it stays gone; log view now explains a dying stream (`reason` line) and a permission failure (`systemd-journal`/`adm` hint); `journalctl` missing shows its own banner, and a permission failure shows the reason plus the group hint; `gofmt`/`go vet` clean; 127 screen checks, 0 failures | Size readout removal verified at 110/70/40/24/160 columns |
+| 13.1 | test-suit VM infra: libvirt VMs (java / docker-java), cloud-init, agent deploy, desktop verified against real remote workloads | Delivered 2026-12-15 | Both VMs provisioned (cloud-init done; dummy1-3 active on both; Docker CE + spam1/spam2 running on vm2); agents installed as systemd services on :5999; signed-RPC live check: health, 167/170 services incl. 3 dummy each, containers, 3 live systemd log lines (vm1) + 3 container log lines (vm2); vm1 container RPCs correctly Unavailable (no socket); **desktop screenshot: 2 hosts · 2 healthy · 0 down** with real VM hostname/OS/uptime; gates green in 4 modules; script syntax checked | Fixed 5 script bugs found by running: jars dir in VM loops, non-idempotent vms-create, docker-ce without apt repo, missing spam containers, sed `&`/indent corruption, grep line-vs-multiline IP extraction; agent config must be readable by service user (chown ubuntu) |
+| 13 | Desktop container views + host stats (Fyne): tabs, container list/logs, stats bar; proto HostInfo +7 resource fields | Committed 2026-12-14 (ec63257) | Per commit: gates green 4 modules; E2E agent+desktop screenshot with live data | Read-only; controls GUI-side later |
+| 12 | Desktop systemd views (Fyne): three-pane layout, unit filter/counts/colors, unit file, live logs follow/pause/export | Committed 2026-12-14 (27339ec) | Per commit: gates green; navigation Hosts→Units→UnitFile↔Logs, Esc/F5 | |
 | 11 | Desktop skeleton: Wails v3.1.0 window, hosts.toml loader, concurrent health checks, plain HTML/CSS/JS hosts view | Delivered 2026-12-12 | Gates green in all 4 projects (8 test packages; desktop tests use `-tags purego`); root make build/test green. **GUI screenshot-verified on this PC** (spectacle): healthy row shows real agent info (workpc, Ubuntu 26.04, uptime, agent 0.1.0), dead host shows red badge + RPC error, missing-config shows a wrapping warning banner with the expected path; refresh button present; processes cleaned after | Built with the **purego backend** (CGO_ENABLED=0 -tags purego): GTK4/WebKitGTK6 runtime libs already present, no installs needed; wails3 CLI v3.1.0 installed the same way. Found+fixed core nil-pointer panic on sparse pb responses (nil Host/Info/Unit) with regression test |
 | 10 | Agent containers + controls: DockerService (list/inspect/logs/stats), ControlUnit + ControlContainer with confirm enforcement, docker streams in shutdown | Delivered 2026-12-12 | Gates green in all 3 projects (7 test packages ok, root make build/test green). **Live on Podman 5.7**: list (2 containers, states mapped), inspect (4517-byte config), confirm=false → FailedPrecondition for both control kinds, disposable busybox container lifecycle **created→start→running→stats (mem 1.3 MB/64 GB, pids 1)→stop→exited→remove→gone** entirely via signed RPCs, 3 log lines from s9s-hello, ControlUnit on nonexistent unit → success=false exit 5 (no state change); SIGTERM clean, pgrep journalctl/agent clean; disposable container removed by the remove RPC, s9s-hello fixture kept | busybox:latest pulled (~4 MB) for the controllable fixture; hello image is scratch-based (no shell) so it cannot hold a running state |
 | 9 | Agent skeleton + systemd read-only: new `s9s-agent` module, TOML config, signed-request auth, HostService + SystemdService (ListUnits/GetUnit/StreamLogs) | Delivered 2026-12-10 | All gates green in all 3 projects (gofmt empty, vet/build clean, tests: s9s 1 pkg, core 5 pkgs, agent 1 pkg incl. 6 bufconn end-to-end auth tests); root `make build test` green. **Live on this PC**: agent on 127.0.0.1:5999 with keygen-generated keys; signed client got HealthCheck (workpc, Ubuntu 26.04, kernel 7.0.0-48), ListUnits **228 services / 40 running**, GetUnit accounts-daemon.service (2170-byte file), StreamLogs 5 real journal lines + clean end, follow stream opened/closed; SIGTERM → "closing log streams" → "stopped"; `pgrep -x journalctl` and `pgrep -x s9s-agent` clean; scratch client + temp keys removed | ControlUnit answers Unimplemented (M10); negative auth proven: no metadata, unknown key, stale (400s) timestamp, unauthenticated stream all rejected |
@@ -81,15 +84,16 @@ build (`GOTOOLCHAIN=auto`, the default). No global install required.
 
 ## Next step
 
-**Milestone 13.1 — test-suit (VM test infrastructure)** (libvirt VMs on dedicated
-bridge 172.197.29.0/24, Ubuntu 24.04 cloud-img, cloud-init provisioning). Two
-VM profiles: `java` (2-3 dummy systemd Java services) and `docker-java` (same
-+ Docker CE + 2 busybox containers). `make vms-up` spins up fresh VMs from
-cloned qcow2; `make vms-down` stops; `make vms-destroy` deletes. Desktop
-`hosts.toml` generated via `make gen-hosts-toml` pointing to VM IPs:5999.
-After M13.1: **Milestone 14 — ansible-s9s-agent** (Ansible role to deploy
-agent + keys on targets; controller `hosts.toml` managed by Ansible).
-M10–M13 are committed and pushed.
+**Milestone 13.1 awaits the owner's OK.** Delivered 2026-12-15: both VMs up
+and provisioned, agents installed as systemd services, desktop verified
+against them (screenshot: 2 hosts · 2 healthy; signed-RPC check: dummy units,
+spam containers, live systemd + container logs). Script fixes and docs are
+**not committed yet**. Test VMs left running (`make vms-down` /
+`make vms-destroy` in test-suit to stop/remove).
+
+After OK: **Milestone 14 — ansible-s9s-agent** (Ansible role to deploy
+agent + keys on targets, replacing M13.1's manual install; controller
+`hosts.toml` managed by Ansible).
 
 The v1 out-of-scope list (CPU/memory metrics, start/stop/restart actions, mouse
 support, config files, remote hosts, non-systemd platforms) applies to the
@@ -306,6 +310,41 @@ files via the agent, and the TUI itself stays untouched.
   polling `checking`. No pointer automation (ydotool/MCP) needed for
   regression; spectacle screenshots remain the visual proof.
 
+### Milestone 13.1 decisions (2026-12-15)
+
+- Agent deploy on VMs is **manual for now** (scp binary + config + systemd
+  unit, `User=ubuntu`); M14's Ansible role replaces it. Config file must be
+  owned/readable by the service user — root-owned 0600 crash-loops the agent.
+- VM profiles: `java` = 3 dummy systemd Java services; `docker-java` = same +
+  Docker CE (apt repo set up in cloud-init runcmd, since `packages:` runs
+  before any repo exists) + 2 busybox log-spam containers (stdout + stderr).
+- `create-vm.sh` is idempotent (skip if defined + disk exists); VM loops skip
+  non-VM dirs (`jars`); IP extraction uses `grep -z` (addresses: and the IP
+  are on separate lines); sed replacements escape `&` and carry no leading
+  indent (template supplies it).
+- JARs build in a Podman JDK container when no host javac (owner decision);
+  class names are capitalized (Dummy1.java) while jars stay lowercase.
+- Test VMs are disposable: `make vms-destroy` + `vms-up` recreates from
+  scratch; stale SSH known_hosts entries for the VM IPs must be removed after
+  recreation (new host keys).
+
+### M13.1 review fixes (2026-12-15, owner click-test)
+
+Owner's first click-test found four defects; all fixed and screenshot-verified:
+- **"down" hosts:** `Config.Target` appended the default port to addresses
+  that already carry one (`ip:5999:5999`). Embedded port now wins; regression
+  test added.
+- **Empty at startup:** the hosts view never refreshed until the button was
+  pressed; `content()` now starts the initial check.
+- **No way back:** Esc did nothing at the top level. Esc now backs out one
+  level: logs → tabs → no host selected.
+- **Stale logs across hosts:** switching host now closes open log streams and
+  resets the unit/container views.
+- **Owner request — persistent hosts sidebar:** window is now an HSplit:
+  hosts table always visible on the left, right pane shows stats + tabs/logs
+  for the selected host (or a "select a host" hint). `test-suit make desktop`
+  path bug fixed too (`../../s9s-desktop` → module Makefile).
+
 ## Gotchas (verified; do not re-break)
 
 - **Startup query delay.** `bubbletea v1.3.4` calls
@@ -427,6 +466,9 @@ All six spec traps are covered by tests (2026-11-24):
 
 | Date | Change |
 | --- | --- |
+| 2026-12-17 | **Sidebar overlap fix (branch `fix/sidebar-fixed-width`):** HSplit replaced with Border + constant 360px sidebar (`fixedWidth`, no drag divider); hosts table slimmed to Host/Status/Info so it fits the pane; units Description column 400→320 so the units table fits the right pane. An earlier HSplit-pinning attempt (fraction-based MinSize) caused a runaway window resize and was fully reverted. Awaiting owner screenshot verification. |
+| 2026-12-15 | **M13.1 review fixes:** embedded-port Target bug ("down" hosts), initial refresh at startup, Esc back-navigation, host-switch closes stale logs, persistent left hosts sidebar (owner request), test-suit `make desktop` path fix. Screenshot-verified: sidebar shows 2 healthy VMs at startup with live stats/units on the right. Gates green 4 modules. |
+| 2026-12-15 | **Milestone 13.1 delivered: test-suit VM infra live.** Fixed 6 script bugs (jars dir in loops, non-idempotent create, docker-ce repo, missing spam containers, sed &/indent, grep -z IPs); base image downloaded, JARs built in Podman JDK container, libvirt net s9s-test + 2 VMs created/provisioned; agents installed as systemd services (config ownership fix); desktop + signed-RPC verified against real remote systemd/Docker workloads; .gitignore covers JAR/class artifacts. Not committed yet. |
 | 2026-12-14 | **Milestone 13 committed** — Desktop container views on Fyne v2.8.4: host sidebar (hosts table with health/status) + top stats bar (CPU%/RAM%/Disk GB/Net MB/s auto-refresh 3s via /proc), two tabs **systemd Logs** / **Docker Logs** each with filterable table (counts + state colors: running=green, paused=yellow, exited/dead=dim, restarting=yellow) and live log streaming (Follow/Stop, Pause/Resume, priority colors OUT=default/ERR=red, Export to file). Click host → refresh stats + tabs; click unit/container → live logs; `Esc` back; `F5` refresh. Added: `containers_service.go` (gRPC wrapper for List/Get/Logs/Stats/Control), `containers_view.go` (container table), `container_logs_view.go` (streaming logs), `host_service.go` extended with host stats; updated `main.go` with HSplit + tabs + stats ticker; proto `HostInfo` extended with 7 resource fields (CPU%, memory%, disk total/used/free, net RX/TX bytes/sec); agent `host_service.go` implements all 7 collectors via /proc. All gates green (gofmt/vet/build/test); E2E verified with real agent on 127.0.0.1:15999; screenshot captured. |
 | 2026-12-14 | **Milestone 12 committed** — Desktop systemd views on Fyne v2.8.4: three-pane layout (hosts sidebar | unit list | unit file / live logs), unit table with filter + counts (total/running/failed) + state colors (running=green, failed=red, activating=yellow, other=dim), live log streaming with Follow/Stop, Pause/Resume, priority colors (0-3=red, 4=yellow, 7=dim, else=default), Export logs to file; read-only per spec (no control buttons). Navigation: click host → units, click unit → unit file, `l`/logs tab → live logs, `Esc` back, `F5` refresh. Added `units_service.go` (gRPC wrapper), `units_view.go`, `unitfile_view.go`, `logs_view.go`; wired in `main.go` state machine; `ui.go` host table selection callback; `hosts_service.go` `ClientForHost`/`HostRef` helpers. All gates green (gofmt/vet/build/test); E2E verified with real agent on 127.0.0.1:15999; screenshot captured. |
 | 2026-12-12 | **Desktop GUI switched Wails → Fyne v2.8.4 (owner decision: no HTML/CSS/JS).** Wails entrypoint + `frontend/` removed; new Fyne `main.go`/`ui.go` + `uptime.go` (host table with healthy/down colours, error in hostname cell, refresh button + F5, config banner); `HostStatus` JSON tags dropped; Makefile simplified (build/run/test/fmt/vet/clean, no bindings); `go.mod` now pins `fyne.io/fyne/v2@v2.8.4`. Gates: build/vet/test/gofmt green (tests need `CGO_LDFLAGS=-L$HOME/lib` until `libxxf86vm-dev` is installed). Spec, status, root README, contributing updated. Not committed yet. |

@@ -80,8 +80,8 @@ gen-hosts-toml:
 
 # Launch desktop with generated hosts.toml
 desktop: gen-hosts-toml
-	cd $(ROOT_DIR)/../../s9s-desktop && CGO_LDFLAGS="-L$$HOME/lib" go build -o /tmp/s9s-desktop .
-	/tmp/s9s-desktop --config $(ROOT_DIR)/hosts.toml
+	$(MAKE) -C $(ROOT_DIR)/../s9s-desktop build
+	$(ROOT_DIR)/../s9s-desktop/bin/s9s-desktop --config $(ROOT_DIR)/hosts.toml
 
 # Clean everything
 clean: vms-destroy

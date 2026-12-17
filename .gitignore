@@ -10,6 +10,8 @@
 /test-suit/base-img/
 /test-suit/testing-vms/
 /test-suit/hosts.toml
+/test-suit/java-services/*/*.class
+/test-suit/java-services/*/*.jar
 
 # Real key material — never commit (keygen output lands here)
 controller.toml

@@ -14,16 +14,16 @@ import (
 	"github.com/eneso/s9s-core/pkg/types"
 )
 
+// Column indices must match the 0-based id.Col the table passes to
+// unitSegments; distinct names avoid clashing with ui.go's colHost/colStatus.
 const (
-	colName   = 0
-	colLoad   = 1
-	colActive = 2
-	colSub    = 3
-	colDescr  = 4
+	colName  = 0
+	colStat  = 1
+	colDescr = 2
 )
 
-var unitColumns = []string{"Name", "Load", "Active", "Sub", "Description"}
-var unitColumnWidths = []float32{220, 90, 90, 90, 400}
+var unitColumns = []string{"Name", "Status", "Description"}
+var unitColumnWidths = []float32{220, 100, 320}
 
 type unitsView struct {
 	win          fyne.Window
@@ -59,7 +59,7 @@ func (v *unitsView) content() fyne.CanvasObject {
 	v.countsLabel.Alignment = fyne.TextAlignTrailing
 
 	v.filterEntry = widget.NewEntry()
-	v.filterEntry.SetPlaceHolder("Filter (name/description)…")
+	v.filterEntry.SetPlaceHolder("Filter Services…")
 	v.filterEntry.OnChanged = func(s string) {
 		v.filterText = strings.ToLower(strings.TrimSpace(s))
 		v.applyFilter()
@@ -70,44 +70,67 @@ func (v *unitsView) content() fyne.CanvasObject {
 
 	v.refreshBtn = widget.NewButton("Refresh", func() { v.refresh() })
 
+	// Use Fyne's native sticky header (ShowHeaderRow) instead of hand-rolling
+	// the header into data row 0: a scrolling table re-draws an inline row-0
+	// copy at each scroll offset, so "Name/Status/Description" reappeared as
+	// the owner scrolled (owner screenshot, 2026-12-17). The native header
+	// sticks to the top and never duplicates. Length() therefore returns only
+	// the data rows, and the native header owns the column labels.
 	v.table = widget.NewTable(
 		func() (int, int) {
 			v.mu.Lock()
 			n := len(v.filtered)
 			v.mu.Unlock()
-			return n + 1, len(unitColumns)
+			return n, len(unitColumns)
 		},
 		func() fyne.CanvasObject { return widget.NewRichText() },
 		func(id widget.TableCellID, obj fyne.CanvasObject) {
 			cell := obj.(*widget.RichText)
 			cell.Scroll = fyne.ScrollNone
-			if id.Row == 0 {
-				cell.Segments = headerSegments(unitColumns[id.Col])
-				return
-			}
 			v.mu.Lock()
-			unit := v.filtered[id.Row-1]
+			unit := v.filtered[id.Row]
 			v.mu.Unlock()
 			cell.Segments = v.unitSegments(unit, id.Col)
+			// Pooled templates are reused across different rows; RichText caches
+			// its layout in minCache/visualCache, so without Refresh() a reused
+			// cell keeps rendering stale (or blank) segments after a filter.
+			cell.Refresh()
 		},
 	)
+	v.table.ShowHeaderRow = true
+	v.table.ShowHeaderColumn = false
+	v.table.CreateHeader = func() fyne.CanvasObject {
+		l := widget.NewLabel("")
+		l.TextStyle = fyne.TextStyle{Bold: true}
+		return l
+	}
+	v.table.UpdateHeader = func(id widget.TableCellID, obj fyne.CanvasObject) {
+		if id.Row < 0 && id.Col >= 0 && id.Col < len(unitColumns) {
+			obj.(*widget.Label).SetText(unitColumns[id.Col])
+		}
+	}
 	v.table.OnSelected = func(id widget.TableCellID) {
-		if id.Row == 0 {
+		if id.Row < 0 {
 			return
 		}
 		v.mu.Lock()
-		unit := v.filtered[id.Row-1]
+		unit := v.filtered[id.Row]
 		v.mu.Unlock()
 		if v.onUnitSelect != nil {
 			v.onUnitSelect(unit)
 		}
 	}
+
 	for i, w := range unitColumnWidths {
 		v.table.SetColumnWidth(i, w)
 	}
 
+	// Wrap the filter entry in a fixed-width widget so the "Filter Services…"
+	// placeholder is fully visible; in a plain HBox the entry collapses to its
+	// narrow MinSize and the counts label steals the space (owner, 2026-12-17).
+	filterBox := newFixedWidth(v.filterEntry, 220)
 	topBar := container.NewBorder(nil, nil, v.refreshBtn, nil,
-		container.NewHBox(v.filterEntry, v.countsLabel))
+		container.NewHBox(filterBox, v.countsLabel))
 	body := container.NewBorder(topBar, nil, nil, nil, v.table)
 
 	v.refresh()
@@ -133,7 +156,7 @@ func (v *unitsView) refresh() {
 				return
 			}
 			v.mu.Lock()
-			v.rows = units
+			v.rows = filterSystemUnits(units)
 			v.applyFilterLocked()
 			v.mu.Unlock()
 			v.updateCounts()
@@ -213,91 +236,35 @@ func (v *unitsView) unitSegments(u types.Unit, col int) []widget.RichTextSegment
 	switch col {
 	case colName:
 		return seg(u.Name, base)
-	case colLoad:
-		return seg(loadStateString(u.LoadState), base)
-	case colActive:
-		return colored(activeStateString(u.ActiveState), u.ColorKey())
-	case colSub:
-		return colored(subStateString(u.SubState), u.ColorKey())
+	case colStat:
+		if u.IsRunning() {
+			return colored("running", "running")
+		}
+		if u.IsFailed() {
+			return colored("failed", "failed")
+		}
+		return colored("inactive", "default")
 	case colDescr:
 		return seg(u.Description, base)
 	}
 	return nil
 }
 
-func loadStateString(s types.UnitLoadState) string {
-	switch s {
-	case types.LoadStateLoaded:
-		return "loaded"
-	case types.LoadStateNotFound:
-		return "not-found"
-	case types.LoadStateBadSetting:
-		return "bad-setting"
-	case types.LoadStateError:
-		return "error"
-	case types.LoadStateMasked:
-		return "masked"
-	default:
-		return "unknown"
+// filterSystemUnits keeps only the unit types the owner cares about —
+// services, sockets, and timers — and hides kernel/device/mount noise
+// (.device, .mount, .swap, .target, .slice, .path, .automount, …).
+func filterSystemUnits(units []types.Unit) []types.Unit {
+	filtered := make([]types.Unit, 0, len(units))
+	for _, u := range units {
+		if isRunnableUnit(u.Name) {
+			filtered = append(filtered, u)
+		}
 	}
+	return filtered
 }
 
-func activeStateString(s types.UnitActiveState) string {
-	switch s {
-	case types.ActiveStateActive:
-		return "active"
-	case types.ActiveStateReloading:
-		return "reloading"
-	case types.ActiveStateInactive:
-		return "inactive"
-	case types.ActiveStateFailed:
-		return "failed"
-	case types.ActiveStateActivating:
-		return "activating"
-	case types.ActiveStateDeactivating:
-		return "deactivating"
-	case types.ActiveStateMaintenance:
-		return "maintenance"
-	default:
-		return "unknown"
-	}
-}
-
-func subStateString(s types.UnitSubState) string {
-	switch s {
-	case types.SubStateRunning:
-		return "running"
-	case types.SubStateExited:
-		return "exited"
-	case types.SubStateDead:
-		return "dead"
-	case types.SubStateFailed:
-		return "failed"
-	case types.SubStateAutoRestart:
-		return "auto-restart"
-	case types.SubStateInactive:
-		return "inactive"
-	case types.SubStateActivating:
-		return "activating"
-	case types.SubStateDeactivating:
-		return "deactivating"
-	case types.SubStatePreStart:
-		return "pre-start"
-	case types.SubStateStartPre:
-		return "start-pre"
-	case types.SubStateStart:
-		return "start"
-	case types.SubStateStartPost:
-		return "start-post"
-	case types.SubStateStop:
-		return "stop"
-	case types.SubStateStopPost:
-		return "stop-post"
-	case types.SubStateReload:
-		return "reload"
-	case types.SubStateReloadPost:
-		return "reload-post"
-	default:
-		return "unknown"
-	}
+func isRunnableUnit(name string) bool {
+	return strings.HasSuffix(name, ".service") ||
+		strings.HasSuffix(name, ".socket") ||
+		strings.HasSuffix(name, ".timer")
 }
