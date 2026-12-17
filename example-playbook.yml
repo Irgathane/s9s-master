@@ -1,0 +1,9 @@
+---
+# Example playbook for deploying s9s-agent
+# Usage: ansible-playbook -i inventory.ini example-playbook.yml
+
+- name: Deploy s9s-agent to target hosts
+  hosts: s9s_agents
+  become: yes
+  roles:
+    - ansible-s9s-agent

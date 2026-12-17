@@ -1,0 +1,39 @@
+---
+# s9s-agent Ansible role defaults
+
+# Agent binary path (local path for Phase 1, GitHub release URL for Phase 2)
+s9s_agent_binary_local_path: "{{ playbook_dir }}/../s9s-agent/s9s-agent"
+
+# Installation path on target
+s9s_agent_install_path: /usr/local/bin/s9s-agent
+
+# Listen address
+s9s_agent_listen_addr: "0.0.0.0:5999"
+
+# Service user (will be created if it doesn't exist)
+s9s_agent_service_user: s9s-agent
+
+# Service group
+s9s_agent_service_group: s9s-agent
+
+# Log level (debug, info, warn, error)
+s9s_agent_log_level: info
+
+# Controller key pair location (on control node)
+s9s_agent_controller_key_dir: "{{ playbook_dir }}/../keys"
+
+# Whether to generate controller keypair if it doesn't exist
+s9s_agent_generate_controller_key: true
+
+# Authorized controller public keys (will be populated from generated key)
+# This is a list of strings (public keys in OpenSSH format)
+s9s_agent_authorized_keys: []
+
+# Systemd service name
+s9s_agent_service_name: s9s-agent
+
+# Whether to enable service on boot
+s9s_agent_service_enabled: true
+
+# Whether to start service
+s9s_agent_service_state: started

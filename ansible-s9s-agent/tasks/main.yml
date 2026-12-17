@@ -1,0 +1,142 @@
+---
+# s9s-agent Ansible role tasks
+
+- name: Generate controller keypair if it doesn't exist
+  when: s9s_agent_generate_controller_key | bool
+  block:
+    - name: Check if controller private key exists
+      stat:
+        path: "{{ s9s_agent_controller_key_dir }}/s9s-controller.key"
+      register: controller_key_stat
+      delegate_to: localhost
+      run_once: true
+
+    - name: Create key directory
+      file:
+        path: "{{ s9s_agent_controller_key_dir }}"
+        state: directory
+        mode: '0700'
+      delegate_to: localhost
+      run_once: true
+      when: not controller_key_stat.stat.exists
+
+    - name: Generate Ed25519 keypair using s9s-keygen
+      command: >
+        {{ playbook_dir }}/../s9s-core/bin/s9s-keygen generate
+        --name controller
+        --format text
+      delegate_to: localhost
+      run_once: true
+      when: not controller_key_stat.stat.exists
+      register: keygen_result
+
+    - name: Extract private and public keys from keygen output
+      set_fact:
+        controller_private_key_b64: "{{ keygen_result.stdout | regex_search('Private Key \\(base64\\):\\s*([A-Za-z0-9+/=]+)', '\\1') | first }}"
+        controller_public_key_b64: "{{ keygen_result.stdout | regex_search('Public Key \\(base64\\):\\s*([A-Za-z0-9+/=]+)', '\\1') | first }}"
+      when: not controller_key_stat.stat.exists
+
+    - name: Write private key to file
+      copy:
+        content: "{{ controller_private_key_b64 }}"
+        dest: "{{ s9s_agent_controller_key_dir }}/s9s-controller.key"
+        mode: '0600'
+      delegate_to: localhost
+      when: not controller_key_stat.stat.exists
+
+    - name: Write public key to file
+      copy:
+        content: "{{ controller_public_key_b64 }}"
+        dest: "{{ s9s_agent_controller_key_dir }}/s9s-controller.pub"
+        mode: '0644'
+      delegate_to: localhost
+      when: not controller_key_stat.stat.exists
+
+    - name: Set authorized keys fact
+      set_fact:
+        s9s_agent_authorized_keys: "{{ [controller_public_key_b64] }}"
+      when: not controller_key_stat.stat.exists
+
+- name: Read controller public key
+  slurp:
+    src: "{{ s9s_agent_controller_key_dir }}/s9s-controller.pub"
+  delegate_to: localhost
+  run_once: true
+  register: controller_pub_key_file
+
+- name: Create service group
+  group:
+    name: "{{ s9s_agent_service_group }}"
+    system: yes
+    state: present
+
+- name: Create service user
+  user:
+    name: "{{ s9s_agent_service_user }}"
+    group: "{{ s9s_agent_service_group }}"
+    system: yes
+    shell: /usr/sbin/nologin
+    create_home: no
+    state: present
+
+- name: Create s9s config directory
+  file:
+    path: /etc/s9s
+    state: directory
+    owner: root
+    group: "{{ s9s_agent_service_group }}"
+    mode: '0750'
+
+- name: Deploy agent binary
+  copy:
+    src: "{{ s9s_agent_binary_local_path }}"
+    dest: "{{ s9s_agent_install_path }}"
+    owner: root
+    group: root
+    mode: '0755'
+  notify: restart s9s-agent
+
+- name: Deploy agent configuration
+  template:
+    src: agent-config.toml.j2
+    dest: /etc/s9s/agent.toml
+    owner: root
+    group: "{{ s9s_agent_service_group }}"
+    mode: '0640'
+  notify: restart s9s-agent
+
+- name: Deploy systemd unit
+  template:
+    src: s9s-agent.service.j2
+    dest: "/etc/systemd/system/{{ s9s_agent_service_name }}.service"
+    owner: root
+    group: root
+    mode: '0644'
+  notify:
+    - reload systemd
+    - restart s9s-agent
+
+- name: Enable and start s9s-agent service
+  systemd:
+    name: "{{ s9s_agent_service_name }}"
+    enabled: "{{ s9s_agent_service_enabled }}"
+    state: "{{ s9s_agent_service_state }}"
+    daemon_reload: yes
+
+- name: Wait for agent to be ready
+  wait_for:
+    host: "{{ inventory_hostname }}"
+    port: "{{ s9s_agent_listen_addr.split(':')[1] | default(5999) }}"
+    delay: 2
+    timeout: 30
+
+- name: Verify service is running
+  systemd:
+    name: "{{ s9s_agent_service_name }}"
+  register: service_status
+  changed_when: false
+
+- name: Fail if service is not running
+  fail:
+    msg: "s9s-agent service is not running"
+  when: service_status.status.ActiveState != "active"

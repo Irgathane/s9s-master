@@ -1,0 +1,27 @@
+[Unit]
+Description=s9s agent - systemd and container management
+Documentation=https://github.com/Irgathane/s9s-master
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User={{ s9s_agent_service_user }}
+Group={{ s9s_agent_service_group }}
+ExecStart={{ s9s_agent_install_path }} --config /etc/s9s/agent.toml
+Restart=on-failure
+RestartSec=5s
+
+# Security hardening
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/var/log/s9s
+
+# Resource limits (optional, can be customized)
+# LimitNOFILE=65536
+# LimitNPROC=4096
+
+[Install]
+WantedBy=multi-user.target
