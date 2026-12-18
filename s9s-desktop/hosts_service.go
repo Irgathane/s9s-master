@@ -12,15 +12,16 @@ import (
 
 // HostStatus is one row of the hosts view, shaped for the frontend.
 type HostStatus struct {
-	Name          string
-	Address       string
-	Healthy       bool
-	Error         string
-	Hostname      string
-	OS            string
-	Kernel        string
-	UptimeSeconds int64
-	AgentVersion  string
+	Name            string
+	Address         string
+	Healthy         bool
+	Error           string
+	Hostname        string
+	OS              string
+	Kernel          string
+	UptimeSeconds   int64
+	AgentVersion    string
+	DockerAvailable bool
 }
 
 type HostsService struct {
@@ -88,6 +89,7 @@ func (s *HostsService) check(h HostConfig) HostStatus {
 	st.Kernel = resp.Info.Kernel
 	st.UptimeSeconds = resp.Info.UptimeSeconds
 	st.AgentVersion = resp.Info.AgentVersion
+	st.DockerAvailable = resp.Info.DockerAvailable
 	return st
 }
 

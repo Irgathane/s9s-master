@@ -45,6 +45,7 @@ func main() {
 
 	var selectedHost string
 	var currentHostStats hostStats
+	var selectedHostDockerAvailable bool
 
 	// Views (right pane); nil when not open.
 	var unitsView *unitsView
@@ -201,6 +202,16 @@ func main() {
 			containersSvc.client = client
 			startStatsRefresh()
 
+			// Check if Docker is available on this host
+			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			healthResp, err := client.HealthCheck(ctx, &types.HealthCheckRequest{})
+			if err == nil && healthResp != nil {
+				selectedHostDockerAvailable = healthResp.Info.DockerAvailable
+			} else {
+				selectedHostDockerAvailable = false
+			}
+
 			hostRef := hostsSvc.HostRef(selectedHost)
 			switch {
 			case logsView != nil:
@@ -228,10 +239,17 @@ func main() {
 						rebuildRight()
 					})
 				}
-				tabs := container.NewAppTabs(
+				
+				// Build tabs - only show Docker tab if Docker is available on this host
+				tabItems := []*container.TabItem{
 					container.NewTabItemWithIcon("systemd Logs", theme.InfoIcon(), unitsView.content()),
-					container.NewTabItemWithIcon("Docker Logs", theme.StorageIcon(), containersView.content()),
-				)
+				}
+				if selectedHostDockerAvailable {
+					tabItems = append(tabItems, 
+						container.NewTabItemWithIcon("Docker Logs", theme.StorageIcon(), containersView.content()),
+					)
+				}
+				tabs := container.NewAppTabs(tabItems...)
 				tabs.SetTabLocation(container.TabLocationTop)
 				obj = tabs
 			}

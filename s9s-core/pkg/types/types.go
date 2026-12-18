@@ -398,6 +398,7 @@ type HostInfo struct {
 	DiskFreeBytes    int64 // free disk space for /
 	NetRxBytesPerSec int64 // network RX bytes/sec
 	NetTxBytesPerSec int64 // network TX bytes/sec
+	DockerAvailable  bool  // whether Docker/Podman is available on this host
 }
 
 type HealthCheckRequest struct {

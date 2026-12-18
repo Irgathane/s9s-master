@@ -657,5 +657,6 @@ func fromPBHostInfo(info *pb.HostInfo) types.HostInfo {
 		DiskFreeBytes:    info.GetDiskFreeBytes(),
 		NetRxBytesPerSec: info.GetNetRxBytesPerSec(),
 		NetTxBytesPerSec: info.GetNetTxBytesPerSec(),
+		DockerAvailable:  info.GetDockerAvailable(),
 	}
 }

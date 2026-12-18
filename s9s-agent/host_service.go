@@ -52,7 +52,23 @@ func hostInfo() *pb.HostInfo {
 		DiskFreeBytes:    diskFreeBytes(),
 		NetRxBytesPerSec: netRxBytesPerSec(),
 		NetTxBytesPerSec: netTxBytesPerSec(),
+		DockerAvailable:  dockerAvailable(),
 	}
+}
+
+// dockerAvailable checks if Docker or Podman socket is accessible
+func dockerAvailable() bool {
+	// Check common Docker/Podman socket paths
+	sockets := []string{
+		"/var/run/docker.sock",
+		"/run/podman/podman.sock",
+	}
+	for _, socket := range sockets {
+		if _, err := os.Stat(socket); err == nil {
+			return true
+		}
+	}
+	return false
 }
 
 func prettyOS() string {

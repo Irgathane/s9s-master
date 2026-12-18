@@ -304,6 +304,7 @@ message HostInfo {
   int64 disk_free_bytes = 13;      // free disk space for /
   int64 net_rx_bytes_per_sec = 14; // network RX bytes/sec
   int64 net_tx_bytes_per_sec = 15; // network TX bytes/sec
+  bool docker_available = 16;      // whether Docker/Podman is available on this host
 }
 
 message HealthCheckRequest {
