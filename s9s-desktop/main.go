@@ -316,5 +316,17 @@ func main() {
 		w.Close()
 	})
 
+	// Set window icon again right before showing to ensure it persists
+	// after content changes
+	for _, path := range []string{
+		"/usr/share/icons/hicolor/256x256/apps/s9s.png",
+		"s9s-icon.png",
+	} {
+		if icon, err := fyne.LoadResourceFromPath(path); err == nil {
+			w.SetIcon(icon)
+			break
+		}
+	}
+
 	w.ShowAndRun()
 }
