@@ -39,9 +39,16 @@ func main() {
 	w := a.NewWindow("s9s")
 	w.Resize(fyne.NewSize(1200, 720))
 
-	// Set window icon
-	if icon, err := fyne.LoadResourceFromPath("s9s-icon.png"); err == nil {
-		w.SetIcon(icon)
+	// Set window icon - try installed location first, then local file
+	iconPaths := []string{
+		"/usr/share/icons/hicolor/256x256/apps/s9s.png",
+		"s9s-icon.png",
+	}
+	for _, path := range iconPaths {
+		if icon, err := fyne.LoadResourceFromPath(path); err == nil {
+			w.SetIcon(icon)
+			break
+		}
 	}
 
 	hostsSvc := NewHostsService(*configPath)
