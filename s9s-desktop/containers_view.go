@@ -119,8 +119,9 @@ func (v *containersView) content() fyne.CanvasObject {
 		v.table.SetColumnWidth(i, w)
 	}
 
+	filterBox := newFixedWidth(v.filterEntry, 220)
 	topBar := container.NewBorder(nil, nil, v.refreshBtn, nil,
-		container.NewHBox(v.filterEntry, v.countsLabel))
+		container.NewHBox(filterBox, v.countsLabel))
 	body := container.NewBorder(topBar, nil, nil, nil, v.table)
 
 	v.refresh()

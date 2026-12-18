@@ -31,11 +31,21 @@ type HostsService struct {
 	timeout time.Duration
 	// dialOpts lets tests reach an in-memory server; nil in production.
 	dialOpts []grpc.DialOption
+	
+	// cache stores the last known status for each host to avoid redundant RPC calls
+	cache map[string]HostStatus
+	cacheMu sync.RWMutex
 }
 
 func NewHostsService(path string) *HostsService {
 	cfg, err := LoadConfig(path)
-	return &HostsService{cfg: cfg, cfgErr: err, cfgPath: path, timeout: 3 * time.Second}
+	return &HostsService{
+		cfg:     cfg,
+		cfgErr:  err,
+		cfgPath: path,
+		timeout: 3 * time.Second,
+		cache:   make(map[string]HostStatus),
+	}
 }
 
 func (s *HostsService) ConfigPath() string { return s.cfgPath }
@@ -63,6 +73,14 @@ func (s *HostsService) ListHosts() []HostStatus {
 		}(i, h)
 	}
 	wg.Wait()
+	
+	// Update cache with latest statuses
+	s.cacheMu.Lock()
+	for _, status := range out {
+		s.cache[status.Name] = status
+	}
+	s.cacheMu.Unlock()
+	
 	return out
 }
 
@@ -127,4 +145,13 @@ func (s *HostsService) HostRef(name string) types.HostRef {
 		}
 	}
 	return types.HostRef{}
+}
+
+// HostStatus returns the cached status for the given host name.
+// Returns false if the host is not found in the cache.
+func (s *HostsService) HostStatus(name string) (HostStatus, bool) {
+	s.cacheMu.RLock()
+	defer s.cacheMu.RUnlock()
+	status, ok := s.cache[name]
+	return status, ok
 }

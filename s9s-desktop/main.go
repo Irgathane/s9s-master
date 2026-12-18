@@ -202,12 +202,9 @@ func main() {
 			containersSvc.client = client
 			startStatsRefresh()
 
-			// Check if Docker is available on this host
-			ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-			defer cancel()
-			healthResp, err := client.HealthCheck(ctx, &types.HealthCheckRequest{})
-			if err == nil && healthResp != nil {
-				selectedHostDockerAvailable = healthResp.Info.DockerAvailable
+			// Use cached Docker availability from initial host list check
+			if status, ok := hostsSvc.HostStatus(selectedHost); ok {
+				selectedHostDockerAvailable = status.DockerAvailable
 			} else {
 				selectedHostDockerAvailable = false
 			}
