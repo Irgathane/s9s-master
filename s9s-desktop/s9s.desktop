@@ -1,0 +1,11 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=s9s
+Comment=Systemd and container management GUI
+Exec=/usr/local/bin/s9s-desktop --config ~/.config/s9s/hosts.toml
+Icon=/usr/share/icons/hicolor/256x256/apps/s9s.png
+Terminal=false
+Categories=System;Monitor;
+Keywords=systemd;container;docker;podman;monitor;
+StartupNotify=true

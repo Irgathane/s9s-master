@@ -39,6 +39,11 @@ func main() {
 	w := a.NewWindow("s9s")
 	w.Resize(fyne.NewSize(1200, 720))
 
+	// Set window icon
+	if icon, err := fyne.LoadResourceFromPath("s9s-icon.png"); err == nil {
+		w.SetIcon(icon)
+	}
+
 	hostsSvc := NewHostsService(*configPath)
 	unitsSvc := NewUnitsService(nil)
 	containersSvc := NewContainersService(nil)
