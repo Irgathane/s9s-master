@@ -27,6 +27,11 @@ func main() {
 		cfg.Agent.ListenAddr = *listenOverride
 	}
 
+	// Ensure log directory exists
+	if err := ensureLogDirectory(); err != nil {
+		log.Printf("warning: could not create log directory: %v", err)
+	}
+
 	lis, err := net.Listen("tcp", cfg.Agent.ListenAddr)
 	if err != nil {
 		log.Fatalf("listen %s: %v", cfg.Agent.ListenAddr, err)
@@ -46,4 +51,16 @@ func main() {
 		log.Fatalf("serve: %v", err)
 	}
 	log.Println("stopped")
+}
+
+// ensureLogDirectory creates /var/log/s9s if it doesn't exist
+func ensureLogDirectory() error {
+	logDir := "/var/log/s9s"
+	if _, err := os.Stat(logDir); os.IsNotExist(err) {
+		if err := os.MkdirAll(logDir, 0755); err != nil {
+			return err
+		}
+		log.Printf("created log directory: %s", logDir)
+	}
+	return nil
 }

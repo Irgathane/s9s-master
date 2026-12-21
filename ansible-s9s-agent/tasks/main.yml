@@ -93,6 +93,17 @@
     create_home: no
     state: present
 
+- name: Add service user to required groups
+  user:
+    name: "{{ s9s_agent_service_user }}"
+    groups: "{{ item }}"
+    append: yes
+  loop:
+    - adm
+    - systemd-journal
+    - docker
+  ignore_errors: yes  # docker group may not exist if Docker isn't installed
+
 - name: Create s9s config directory
   file:
     path: /etc/s9s
