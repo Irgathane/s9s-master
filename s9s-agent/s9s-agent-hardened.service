@@ -1,0 +1,37 @@
+[Unit]
+Description=s9s agent - systemd and container management
+Documentation=https://github.com/Irgathane/s9s-master
+After=network.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=s9s-agent
+Group=s9s-agent
+ExecStart=/usr/local/bin/s9s-agent --config /etc/s9s/agent.toml
+Restart=on-failure
+RestartSec=5s
+
+# Security hardening - principle of least privilege
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+
+# Read-only system paths are fine with ProtectSystem=strict
+# Agent only reads: /etc/s9s/agent.toml, /etc/os-release, /proc/*
+# All are readable even with strict protection
+
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
+
+[Install]
+WantedBy=multi-user.target
