@@ -12,13 +12,22 @@ ExecStart={{ s9s_agent_install_path }} --config /etc/s9s/agent.toml
 Restart=on-failure
 RestartSec=5s
 
-# Security hardening (moderate - can be tightened later)
+# Security hardening - principle of least privilege
 NoNewPrivileges=yes
 PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
 
-# Resource limits (optional, can be customized)
-# LimitNOFILE=65536
-# LimitNPROC=4096
+# Resource limits
+LimitNOFILE=65536
+LimitNPROC=4096
 
 [Install]
 WantedBy=multi-user.target
