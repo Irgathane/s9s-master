@@ -19,8 +19,6 @@ controller-keys.json
 authorized_keys.toml
 *.pem
 
-# Generated protobuf code — regenerate with: cd s9s-core && make proto
-/s9s-core/gen/
 
 # Scratch / session notes
 /s9s/temp/
