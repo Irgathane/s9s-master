@@ -16,6 +16,10 @@ jobs:
     steps:
     - name: Checkout code
       uses: actions/checkout@v4
+      with:
+        # sha256-format repo: fetching the raw head_sha fails against
+        # GitHub's servers; check out the branch/tag ref instead.
+        ref: ${{ github.ref }}
       
     - name: Set up Go
       uses: actions/setup-go@v5
