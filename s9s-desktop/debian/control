@@ -1,0 +1,22 @@
+Source: s9s-desktop
+Section: utils
+Priority: optional
+Maintainer: EnesOzyurt <eneso@example.com>
+Build-Depends: debhelper-compat (= 13), go (>= 1.21)
+Standards-Version: 4.6.2
+Homepage: https://github.com/Irgathane/s9s-master
+
+Package: s9s-desktop
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: s9s desktop - GUI for systemd and container management
+ s9s-desktop is a Fyne-based graphical interface for monitoring systemd
+ services and Docker/Podman containers across multiple hosts.
+ .
+ Features:
+  - Host sidebar with health status
+  - Systemd unit list with filtering and live logs
+  - Docker container list with live logs
+  - Real-time host statistics (CPU, memory, disk, network)
+  - Log export to files
+  - Conditional Docker tab (only shows when Docker available)

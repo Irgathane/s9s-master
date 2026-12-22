@@ -1,0 +1,16 @@
+#!/bin/bash
+set -e
+
+if [ "$1" = "remove" ]; then
+    # Stop and disable service
+    systemctl stop s9s-agent.service 2>/dev/null || true
+    systemctl disable s9s-agent.service 2>/dev/null || true
+    
+    # Remove user and group (but keep config and logs)
+    deluser s9s-agent 2>/dev/null || true
+    delgroup s9s-agent 2>/dev/null || true
+    
+    echo "s9s-agent removed"
+    echo "Config files in /etc/s9s and logs in /var/log/s9s were preserved"
+    echo "Remove them manually if needed: rm -rf /etc/s9s /var/log/s9s"
+fi

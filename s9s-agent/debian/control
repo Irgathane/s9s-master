@@ -1,0 +1,18 @@
+Source: s9s-agent
+Section: admin
+Priority: optional
+Maintainer: EnesOzyurt <eneso@example.com>
+Build-Depends: debhelper-compat (= 13), go (>= 1.21)
+Standards-Version: 4.6.2
+Homepage: https://github.com/Irgathane/s9s-master
+
+Package: s9s-agent
+Architecture: amd64 arm64
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Description: s9s agent - systemd and container management
+ s9s-agent is a lightweight agent that provides systemd service management
+ and container (Docker/Podman) monitoring capabilities via gRPC API.
+ .
+ It runs as a dedicated system user with hardened systemd security settings,
+ providing read-only access to systemd units and logs, with optional
+ container management capabilities.

@@ -3,7 +3,7 @@
 # Each sub-project has its own Makefile for project-specific tasks.
 # This Makefile provides cross-project commands.
 
-.PHONY: all build test lint fmt check clean proto generate
+.PHONY: all build test lint fmt check clean proto generate deb-package
 
 # Sub-project directories
 PROJECTS := s9s s9s-core s9s-agent s9s-desktop
@@ -48,6 +48,14 @@ proto:
 
 # Generate all code
 generate: proto
+
+# Build DEB packages
+deb-package: build
+	@echo "Building DEB packages..."
+	@cd s9s-agent && dpkg-buildpackage -us -uc -b || exit 1
+	@cd ../s9s-desktop && dpkg-buildpackage -us -uc -b || exit 1
+	@echo "DEB packages built successfully"
+	@echo "Find .deb files in parent directory: ../*.deb"
 	@for p in $(PROJECTS); do \
 		$(MAKE) -C $$p generate 2>/dev/null || true; \
 	done

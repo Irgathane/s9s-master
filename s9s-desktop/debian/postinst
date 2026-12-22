@@ -1,0 +1,23 @@
+#!/bin/bash
+set -e
+
+# Update desktop database
+if command -v update-desktop-database >/dev/null 2>&1; then
+    update-desktop-database /usr/share/applications/ 2>/dev/null || true
+fi
+
+# Update icon cache
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+    gtk-update-icon-cache -f /usr/share/icons/hicolor/ 2>/dev/null || true
+fi
+
+# Create default config directory
+CONFIG_DIR="$HOME/.config/s9s"
+if [ ! -d "$CONFIG_DIR" ]; then
+    mkdir -p "$CONFIG_DIR"
+    chown -R "$SUDO_USER:$SUDO_USER" "$CONFIG_DIR" 2>/dev/null || true
+fi
+
+echo "s9s-desktop installed successfully"
+echo "Launch from application menu or run: s9s-desktop"
+echo "Default config: ~/.config/s9s/hosts.toml"

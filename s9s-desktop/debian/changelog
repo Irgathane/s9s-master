@@ -1,0 +1,8 @@
+s9s-desktop (0.1.0) unstable; urgency=medium
+
+  * Initial release
+  * Fyne-based GUI with systemd and Docker monitoring
+  * Desktop integration (.desktop file, icon)
+  * Automatic desktop database update in postinst
+
+ -- EnesOzyurt <eneso@example.com>  Mon, 22 Dec 2025 12:00:00 +0300

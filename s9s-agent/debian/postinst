@@ -1,0 +1,38 @@
+#!/bin/bash
+set -e
+
+# Create s9s-agent user and group if they don't exist
+if ! getent group s9s-agent >/dev/null; then
+    addgroup --system s9s-agent
+fi
+
+if ! getent passwd s9s-agent >/dev/null; then
+    adduser --system --ingroup s9s-agent --no-create-home --shell /usr/sbin/nologin s9s-agent
+fi
+
+# Add user to required groups
+usermod -aG adm s9s-agent
+usermod -aG systemd-journal s9s-agent
+
+# Docker group may not exist, ignore error
+usermod -aG docker s9s-agent 2>/dev/null || true
+
+# Create config directory with proper permissions
+mkdir -p /etc/s9s
+chown root:s9s-agent /etc/s9s
+chmod 750 /etc/s9s
+
+# Create log directory
+mkdir -p /var/log/s9s
+chown s9s-agent:s9s-agent /var/log/s9s
+chmod 755 /var/log/s9s
+
+# Reload systemd and enable service
+systemctl daemon-reload
+systemctl enable s9s-agent.service
+
+# Start service if not already running
+systemctl start s9s-agent.service || true
+
+echo "s9s-agent installed successfully"
+echo "Please edit /etc/s9s/agent.toml with your configuration"
