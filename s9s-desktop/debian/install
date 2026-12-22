@@ -1,4 +1,2 @@
-usr/local/bin/s9s-desktop
-usr/share/applications/s9s.desktop
-usr/share/icons/hicolor/256x256/apps/s9s.png
-usr/share/s9s-desktop/README.md
+# Files are installed by override_dh_auto_install, not by dh_install
+# This file is intentionally minimal to avoid conflicts

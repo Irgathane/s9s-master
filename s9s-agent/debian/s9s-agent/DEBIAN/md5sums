@@ -1,0 +1,5 @@
+645f20e9d9f9505166ef1f81937cdf90  lib/systemd/system/s9s-agent.service
+f48c68ae8d2199e8f5c8df30c93275eb  usr/bin/s9s-agent
+0e873e1111bcfc8e39213ec2ef8b0096  usr/share/doc/s9s-agent/README.md
+7a0a9cbd0baa25270116f53cb6ae6f15  usr/share/doc/s9s-agent/changelog.gz
+be77fbd75893b4f243e7384f394d3a71  usr/share/doc/s9s-agent/copyright

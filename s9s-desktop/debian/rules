@@ -4,7 +4,8 @@
 	dh $@
 
 override_dh_auto_build:
-	cd .. && go build -o s9s-desktop ./s9s-desktop
+	# Build binary in current directory
+	go build -o s9s-desktop .
 
 override_dh_auto_test:
 	# Skip tests during package build (run separately)
@@ -12,14 +13,17 @@ override_dh_auto_test:
 override_dh_strip:
 	dh_strip --no-automatic-dbgsym
 
+override_dh_dwz:
+	# Skip dwz compression for Go binaries
+
 execute_before_dh_auto_install:
-	mkdir -p debian/s9s-desktop/usr/local/bin
+	mkdir -p debian/s9s-desktop/usr/bin
 	mkdir -p debian/s9s-desktop/usr/share/applications
 	mkdir -p debian/s9s-desktop/usr/share/icons/hicolor/256x256/apps
 	mkdir -p debian/s9s-desktop/usr/share/s9s-desktop
 
 override_dh_auto_install:
-	install -m 755 ../s9s-desktop debian/s9s-desktop/usr/local/bin/s9s-desktop
+	install -m 755 s9s-desktop debian/s9s-desktop/usr/bin/s9s-desktop
 	install -m 644 s9s.desktop debian/s9s-desktop/usr/share/applications/s9s.desktop
 	install -m 644 s9s-icon.png debian/s9s-desktop/usr/share/icons/hicolor/256x256/apps/s9s.png
 	install -m 644 README.md debian/s9s-desktop/usr/share/s9s-desktop/

@@ -4,7 +4,8 @@
 	dh $@
 
 override_dh_auto_build:
-	cd .. && go build -o s9s-agent ./s9s-agent
+	# Build binary in current directory
+	go build -o s9s-agent .
 
 override_dh_auto_test:
 	# Skip tests during package build (run separately)
@@ -12,12 +13,15 @@ override_dh_auto_test:
 override_dh_strip:
 	dh_strip --no-automatic-dbgsym
 
+override_dh_dwz:
+	# Skip dwz compression for Go binaries
+
 execute_before_dh_auto_install:
-	mkdir -p debian/s9s-agent/usr/local/bin
+	mkdir -p debian/s9s-agent/usr/bin
 	mkdir -p debian/s9s-agent/etc/s9s
 	mkdir -p debian/s9s-agent/lib/systemd/system
 	mkdir -p debian/s9s-agent/var/log/s9s
 
 override_dh_auto_install:
-	install -m 755 ../s9s-agent debian/s9s-agent/usr/local/bin/s9s-agent
+	install -m 755 s9s-agent debian/s9s-agent/usr/bin/s9s-agent
 	install -m 644 s9s-agent-hardened.service debian/s9s-agent/lib/systemd/system/s9s-agent.service
