@@ -31,9 +31,9 @@ type HostsService struct {
 	timeout time.Duration
 	// dialOpts lets tests reach an in-memory server; nil in production.
 	dialOpts []grpc.DialOption
-	
+
 	// cache stores the last known status for each host to avoid redundant RPC calls
-	cache map[string]HostStatus
+	cache   map[string]HostStatus
 	cacheMu sync.RWMutex
 }
 
@@ -73,14 +73,17 @@ func (s *HostsService) ListHosts() []HostStatus {
 		}(i, h)
 	}
 	wg.Wait()
-	
+
 	// Update cache with latest statuses
 	s.cacheMu.Lock()
+	if s.cache == nil {
+		s.cache = make(map[string]HostStatus)
+	}
 	for _, status := range out {
 		s.cache[status.Name] = status
 	}
 	s.cacheMu.Unlock()
-	
+
 	return out
 }
 

@@ -248,13 +248,13 @@ func main() {
 						rebuildRight()
 					})
 				}
-				
+
 				// Build tabs - only show Docker tab if Docker is available on this host
 				tabItems := []*container.TabItem{
 					container.NewTabItemWithIcon("systemd Logs", theme.InfoIcon(), unitsView.content()),
 				}
 				if selectedHostDockerAvailable {
-					tabItems = append(tabItems, 
+					tabItems = append(tabItems,
 						container.NewTabItemWithIcon("Docker Logs", theme.StorageIcon(), containersView.content()),
 					)
 				}
