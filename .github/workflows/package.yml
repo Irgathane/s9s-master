@@ -14,12 +14,16 @@ jobs:
     runs-on: ubuntu-24.04
     
     steps:
-    - name: Checkout code
-      uses: actions/checkout@v4
-      with:
-        # sha256-format repo: fetching the raw head_sha fails against
-        # GitHub's servers; check out the branch/tag ref instead.
-        ref: ${{ github.ref }}
+    - name: Clone repository
+      # actions/checkout cannot use this repo: it init-creates a SHA-1
+      # git dir and GitHub's server advertises SHA-256 object format
+      # ("mismatched algorithms"). A plain clone negotiates the format.
+      env:
+        GIT_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        git -c protocol.version=2 clone --depth=1 \
+          -b "${{ github.ref_name }}" \
+          "https://x-access-token:${GIT_TOKEN}@github.com/${{ github.repository }}.git" .
       
     - name: Set up Go
       uses: actions/setup-go@v5
