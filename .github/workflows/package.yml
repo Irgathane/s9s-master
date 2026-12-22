@@ -1,5 +1,8 @@
 name: Build DEB Packages
 
+permissions:
+  contents: write
+
 on:
   push:
     branches: [ main ]
